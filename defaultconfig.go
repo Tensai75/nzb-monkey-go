@@ -14,7 +14,7 @@ categorize = "off"
 success_wait_time = 3
 # Seconds to wait befor ending/closing the window after an error
 error_wait_time = 10
-# Write debug log to logfile.txt on windows/osx (same dir as nzb-monkey-go) or /tmp/nzb-monkey-go.log on linux
+# Write debug log (macOS: ~/Library/Logs/nzb-monkey-go.log, Linux: /tmp/nzb-monkey-go.log, Windows: same directory as nzb-monkey-go)
 debug = false
 
 [EXECUTE]

@@ -32,6 +32,17 @@ For Arch Linux / Manjao user a AUR package is kindly provided by [nzb-tuxxx](htt
 Please see the beta app bundle release here: [NZB Monkey Go v0.4.0-beta1 (darwin only)](https://github.com/Tensai75/nzb-monkey-go/releases/tag/v0.4.0-beta1).
 Feedback and error reports are welcome!
 
+The app bundle receives `nzblnk://` links from macOS and forwards them to the bundled
+command-line tool. Its configuration is stored at
+`~/Library/Application Support/nzb-monkey-go/config.txt`, keeping mutable settings
+outside the signed application bundle. Existing `config.txt` files beside the old
+app executable are migrated automatically. Debug and URL-handler output is written
+to `~/Library/Logs/nzb-monkey-go.log`.
+
+When the `EXECUTE` target is enabled, a missing configured `nzbsavepath` is created
+automatically. This is required for links opened from a browser, where no terminal
+is available to answer an interactive directory-creation prompt.
+
 ## Contribution
 
 Feel free to send pull requests.
