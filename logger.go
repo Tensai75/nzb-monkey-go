@@ -3,7 +3,9 @@ package main
 import (
 	"fmt"
 	"log"
+	"net/url"
 	"os"
+	"regexp"
 	"strings"
 
 	"github.com/acarl005/stripansi"
@@ -20,9 +22,10 @@ type Logger struct {
 
 // global error logger variables
 var (
-	logFile *os.File
-	logger  *log.Logger
-	Log     = Logger{
+	logFile                 *os.File
+	logger                  *log.Logger
+	passwordFilenamePattern = regexp.MustCompile(`(?s)\{\{.*\}\}`)
+	Log                     = Logger{
 		Error: logError,
 		Warn:  logWarn,
 		Info:  logInfo,
@@ -53,6 +56,9 @@ func logDebug(logText string, vars ...interface{}) {
 }
 
 func logEntry(logType string, logText string, vars ...interface{}) {
+	// Sanitize once for both terminal output and persistent logs. This also
+	// covers file errors and cleanup messages containing older {{password}} names.
+	message := redactLogText(fmt.Sprintf(logText, vars...))
 
 	// init logger if nil
 	if args.Debug && logFile == nil {
@@ -62,46 +68,63 @@ func logEntry(logType string, logText string, vars ...interface{}) {
 	// log error
 	if logType == "error" {
 		if args.Debug {
-			logger.Printf("ERROR: %s\n", stripansi.Strip(strings.Trim(fmt.Sprintf(logText, vars...), "\n")))
+			logger.Printf("ERROR: %s\n", stripansi.Strip(strings.Trim(message, "\n")))
 		}
 		color.Set(color.FgRed)
-		fmt.Printf("   ERROR:    %s\n", fmt.Sprintf(logText, vars...))
+		fmt.Printf("   ERROR:    %s\n", message)
 		color.Unset()
 	}
 
 	// log warn
 	if logType == "warn" {
 		if args.Debug {
-			logger.Printf("WARNING: %s\n", stripansi.Strip(strings.Trim(fmt.Sprintf(logText, vars...), "\n")))
+			logger.Printf("WARNING: %s\n", stripansi.Strip(strings.Trim(message, "\n")))
 		}
 		color.Set(color.FgYellow)
-		fmt.Printf("   WARNING:  %s\n", fmt.Sprintf(logText, vars...))
+		fmt.Printf("   WARNING:  %s\n", message)
 		color.Unset()
 	}
 
 	// log info
 	if logType == "info" {
 		if args.Debug {
-			logger.Printf("INFO: %s\n", stripansi.Strip(strings.Trim(fmt.Sprintf(logText, vars...), "\n")))
+			logger.Printf("INFO: %s\n", stripansi.Strip(strings.Trim(message, "\n")))
 		}
-		fmt.Printf("   %s\n", fmt.Sprintf(logText, vars...))
+		fmt.Printf("   %s\n", message)
 	}
 
 	// log success
 	if logType == "success" {
 		if args.Debug {
-			logger.Printf("SUCCESS: %s\n", stripansi.Strip(strings.Trim(fmt.Sprintf(logText, vars...), "\n")))
+			logger.Printf("SUCCESS: %s\n", stripansi.Strip(strings.Trim(message, "\n")))
 		}
 		color.Set(color.FgGreen)
-		fmt.Printf("   SUCCESS:  %s\n", fmt.Sprintf(logText, vars...))
+		fmt.Printf("   SUCCESS:  %s\n", message)
 		color.Unset()
 	}
 
 	// log debug
 	if logType == "debug" && args.Debug {
-		logger.Printf("DEBUG: %s\n", stripansi.Strip(strings.Trim(fmt.Sprintf(logText, vars...), "\n")))
+		logger.Printf("DEBUG: %s\n", stripansi.Strip(strings.Trim(message, "\n")))
 	}
 
+}
+
+func redactLogText(message string) string {
+	var replacements []string
+	if args.Nzblnk != "" {
+		replacements = append(replacements, args.Nzblnk, "[redacted]")
+	}
+	if args.Password != "" {
+		replacements = append(replacements,
+			url.QueryEscape(args.Password), "[redacted]",
+			url.PathEscape(args.Password), "[redacted]",
+			args.Password, "[redacted]")
+	}
+	if len(replacements) > 0 {
+		message = strings.NewReplacer(replacements...).Replace(message)
+	}
+	return passwordFilenamePattern.ReplaceAllString(message, "{{[redacted]}}")
 }
 
 func initLogger(file string) {

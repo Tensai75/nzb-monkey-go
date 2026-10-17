@@ -1,0 +1,65 @@
+package main
+
+import (
+	"bytes"
+	"log"
+	"net/url"
+	"os"
+	"strings"
+	"testing"
+)
+
+func TestLoggerRedactsSecretsFromConsoleAndDebugLog(t *testing.T) {
+	stdout, debug := captureLogs(t, func() {
+		args.Password = "test-pass & value"
+		args.Nzblnk = "nzblnk://?h=test-header&p=" + url.QueryEscape(args.Password)
+		for _, output := range []func(string, ...interface{}){Log.Info, Log.Warn, Log.Error, Log.Succ, Log.Debug} {
+			output("URL %s; password %s; encoded %s; path %s; 100%% complete", args.Nzblnk, args.Password,
+				url.QueryEscape(args.Password), "Example{{older-test-password}}.nzb")
+		}
+	})
+	for name, output := range map[string]string{"console": stdout, "debug log": debug} {
+		for _, secret := range []string{"nzblnk://", "test-pass & value", url.QueryEscape("test-pass & value"), "older-test-password"} {
+			if strings.Contains(output, secret) {
+				t.Errorf("%s exposed a secret", name)
+			}
+		}
+		if !strings.Contains(output, "[redacted]") || !strings.Contains(output, "100% complete") {
+			t.Errorf("%s lost redaction markers or safe diagnostics", name)
+		}
+	}
+}
+
+func captureLogs(t *testing.T, write func()) (string, string) {
+	t.Helper()
+	originalArgs := args
+	originalStdout := os.Stdout
+	originalLogFile := logFile
+	originalLogger := logger
+	console, err := os.CreateTemp(t.TempDir(), "console")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() {
+		args = originalArgs
+		os.Stdout = originalStdout
+		logFile = originalLogFile
+		logger = originalLogger
+		console.Close()
+	}()
+	var debug bytes.Buffer
+	args.Debug = true
+	os.Stdout = console
+	logFile = console // Prevent initLogger from opening the user's real log.
+	logger = log.New(&debug, "", 0)
+
+	write()
+	if _, err := console.Seek(0, 0); err != nil {
+		t.Fatal(err)
+	}
+	var stdout bytes.Buffer
+	if _, err := stdout.ReadFrom(console); err != nil {
+		t.Fatal(err)
+	}
+	return stdout.String(), debug.String()
+}

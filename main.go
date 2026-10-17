@@ -94,7 +94,7 @@ func main() {
 	fmt.Println()
 	Log.Info("Arguments provided:")
 	if args.Nzblnk != "" {
-		Log.Info("NZBLNK:   %s", blue(args.Nzblnk))
+		Log.Info("NZBLNK:   [provided]")
 	}
 	if args.Title != "" {
 		Log.Info("Title:    %s", blue(args.Title))
@@ -103,7 +103,7 @@ func main() {
 		Log.Info("Header:   %s", blue(args.Header))
 	}
 	if args.Password != "" {
-		Log.Info("Password: %s", blue(args.Password))
+		Log.Info("Password: [redacted]")
 	}
 	if len(args.Groups) > 0 {
 		Log.Info("Groups:   %s", blue(strings.Join(args.Groups[:], ", ")))

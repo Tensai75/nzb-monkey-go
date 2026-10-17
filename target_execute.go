@@ -72,7 +72,11 @@ func execute_push(nzb string, category string) error {
 	if path, err = writeFile(path, nzbFileName, nzb, conf.Execute.SaveAsZip, zipFileName); err != nil {
 		return err
 	} else {
-		Log.Succ("The NZB file was saved as '%s'", path)
+		if conf.Execute.Passtofile && args.Password != "" {
+			Log.Succ("The NZB file was saved successfully")
+		} else {
+			Log.Succ("The NZB file was saved as '%s'", path)
+		}
 	}
 
 	// copy password to clipboard

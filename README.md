@@ -35,9 +35,30 @@ Feedback and error reports are welcome!
 The app bundle receives `nzblnk://` links from macOS and forwards them to the bundled
 command-line tool. Its configuration is stored at
 `~/Library/Application Support/nzb-monkey-go/config.txt`, keeping mutable settings
-outside the signed application bundle. Existing `config.txt` files beside the old
-app executable are migrated automatically. Debug and URL-handler output is written
-to `~/Library/Logs/nzb-monkey-go.log`.
+outside the signed application bundle.
+
+**Before replacing an older app bundle**, preserve its settings:
+
+1. Copy `NZBMonkeyGo.app/Contents/MacOS/config.txt` (if present) to a safe backup
+   location. In Finder, use **Show Package Contents** to access the old app's files.
+2. Create `~/Library/Application Support/nzb-monkey-go` if needed and copy the
+   backed-up file there as `config.txt`. If a configuration already exists there,
+   keep it unless you explicitly want to restore the old settings.
+3. Replace the old `.app` only after preserving the configuration.
+
+A legacy configuration beside the executable is migrated automatically only while
+that file is still present. Replacing the old `.app` first removes its embedded
+configuration, so the new app cannot recover it.
+
+Debug and URL-handler output is written to `~/Library/Logs/nzb-monkey-go.log`.
+NZBLNK links, extraction passwords and password-bearing filenames are redacted
+from new log entries. Existing log entries are not rewritten; review logs before
+sharing them as they may still contain NZB titles, server details or older secrets.
+
+If a push to a SABnzbd or NZBGet server on the local network fails with
+`no route to host`, allow NZB Monkey Go in macOS System Settings >
+Privacy & Security > Local Network, then retry the NZBLNK link. The app
+includes `NSLocalNetworkUsageDescription` to explain this permission.
 
 When the `EXECUTE` target is enabled, a missing configured `nzbsavepath` is created
 automatically. This is required for links opened from a browser, where no terminal
