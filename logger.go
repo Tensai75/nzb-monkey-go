@@ -3,9 +3,7 @@ package main
 import (
 	"fmt"
 	"log"
-	"net/url"
 	"os"
-	"regexp"
 	"strings"
 
 	"github.com/acarl005/stripansi"
@@ -22,10 +20,9 @@ type Logger struct {
 
 // global error logger variables
 var (
-	logFile                 *os.File
-	logger                  *log.Logger
-	passwordFilenamePattern = regexp.MustCompile(`(?s)\{\{.*\}\}`)
-	Log                     = Logger{
+	logFile *os.File
+	logger  *log.Logger
+	Log     = Logger{
 		Error: logError,
 		Warn:  logWarn,
 		Info:  logInfo,
@@ -56,9 +53,7 @@ func logDebug(logText string, vars ...interface{}) {
 }
 
 func logEntry(logType string, logText string, vars ...interface{}) {
-	// Sanitize once for both terminal output and persistent logs. This also
-	// covers file errors and cleanup messages containing older {{password}} names.
-	message := redactLogText(fmt.Sprintf(logText, vars...))
+	message := fmt.Sprintf(logText, vars...)
 
 	// init logger if nil
 	if args.Debug && logFile == nil {
@@ -108,23 +103,6 @@ func logEntry(logType string, logText string, vars ...interface{}) {
 		logger.Printf("DEBUG: %s\n", stripansi.Strip(strings.Trim(message, "\n")))
 	}
 
-}
-
-func redactLogText(message string) string {
-	var replacements []string
-	if args.Nzblnk != "" {
-		replacements = append(replacements, args.Nzblnk, "[redacted]")
-	}
-	if args.Password != "" {
-		replacements = append(replacements,
-			url.QueryEscape(args.Password), "[redacted]",
-			url.PathEscape(args.Password), "[redacted]",
-			args.Password, "[redacted]")
-	}
-	if len(replacements) > 0 {
-		message = strings.NewReplacer(replacements...).Replace(message)
-	}
-	return passwordFilenamePattern.ReplaceAllString(message, "{{[redacted]}}")
 }
 
 func initLogger(file string) {

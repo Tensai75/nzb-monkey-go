@@ -38,9 +38,9 @@ var (
 	results                   = make([]Result, 0)
 	filesColor, segmentsColor func(a ...interface{}) string
 	red                       = color.New(color.FgRed).SprintFunc()
-	yellow                    = color.New(color.FgYellow).SprintFunc()
-	green                     = color.New(color.FgGreen).SprintFunc()
-	blue                      = color.New(color.FgCyan).SprintFunc()
+	//yellow                    = color.New(color.FgYellow).SprintFunc()
+	green = color.New(color.FgGreen).SprintFunc()
+	blue  = color.New(color.FgCyan).SprintFunc()
 )
 
 func init() {
@@ -94,7 +94,7 @@ func main() {
 	fmt.Println()
 	Log.Info("Arguments provided:")
 	if args.Nzblnk != "" {
-		Log.Info("NZBLNK:   [provided]")
+		Log.Info("NZBLNK:   %s", blue(args.Nzblnk))
 	}
 	if args.Title != "" {
 		Log.Info("Title:    %s", blue(args.Title))
@@ -103,7 +103,7 @@ func main() {
 		Log.Info("Header:   %s", blue(args.Header))
 	}
 	if args.Password != "" {
-		Log.Info("Password: [redacted]")
+		Log.Info("Password: %s", blue(args.Password))
 	}
 	if len(args.Groups) > 0 {
 		Log.Info("Groups:   %s", blue(strings.Join(args.Groups[:], ", ")))

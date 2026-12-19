@@ -42,7 +42,7 @@ func TestEnsureDirectoryRejectsExistingFile(t *testing.T) {
 	}
 }
 
-func TestExecutePushRedactsPasswordFilenames(t *testing.T) {
+func TestExecutePushLogsPasswordFilenames(t *testing.T) {
 	for _, failWrite := range []bool{false, true} {
 		name := "saved file"
 		if failWrite {
@@ -82,8 +82,11 @@ func TestExecutePushRedactsPasswordFilenames(t *testing.T) {
 				}
 			})
 			for _, output := range []string{stdout, debug} {
-				if strings.Contains(output, "current-test-password") || strings.Contains(output, "older-test-password") {
-					t.Error("save or cleanup diagnostics exposed a filename password")
+				if !strings.Contains(output, "older-test-password") {
+					t.Error("cleanup diagnostics did not include the password-bearing filename")
+				}
+				if failWrite && !strings.Contains(output, "current-test-password") {
+					t.Error("write error did not include the password-bearing filename")
 				}
 			}
 			if _, err := os.Stat(oldFile); !os.IsNotExist(err) {

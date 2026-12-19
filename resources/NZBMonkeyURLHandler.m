@@ -46,13 +46,32 @@
     task.arguments = @[ url ];
     task.currentDirectoryPath = cliURL.URLByDeletingLastPathComponent.path;
 
-    NSURL *logURL = nil;
+    NSPipe *outputPipe = [NSPipe pipe];
+    NSMutableData *outputData = [NSMutableData data];
+    NSFileHandle *readHandle = outputPipe.fileHandleForReading;
+    readHandle.readabilityHandler = ^(NSFileHandle *handle) {
+        NSData *data = handle.availableData;
+        if (data.length > 0) {
+            @synchronized (outputData) {
+                [outputData appendData:data];
+            }
+        }
+    };
+    task.standardOutput = outputPipe;
+    task.standardError = outputPipe;
+
     @try {
-        logURL = [self configureLogForTask:task];
         [self.activeTasks addObject:task];
         __weak NSTask *weakTask = task;
         __weak typeof(self) weakSelf = self;
         task.terminationHandler = ^(NSTask *finishedTask) {
+            readHandle.readabilityHandler = nil;
+            NSData *remaining = [readHandle readDataToEndOfFile];
+            NSData *capturedOutput;
+            @synchronized (outputData) {
+                [outputData appendData:remaining];
+                capturedOutput = [outputData copy];
+            }
             dispatch_async(dispatch_get_main_queue(), ^{
                 typeof(self) strongSelf = weakSelf;
                 if (strongSelf == nil) {
@@ -64,8 +83,8 @@
                 }
                 if (finishedTask.terminationStatus != 0) {
                     [strongSelf showAlert:@"NZB Monkey Go could not process the link."
-                          informativeText:[NSString stringWithFormat:@"Details were written to %@.",
-                                                                      logURL.path]];
+                          informativeText:[NSString stringWithFormat:@"%@\n\nEnable debug = true in config.txt for more details.",
+                                                                      [strongSelf lastErrorLineFromOutput:capturedOutput]]];
                 }
                 if (strongSelf.activeTasks.count == 0) {
                     [NSApp terminate:nil];
@@ -81,36 +100,26 @@
     }
 }
 
-- (NSURL *)configureLogForTask:(NSTask *)task {
-    NSFileManager *fileManager = NSFileManager.defaultManager;
-    NSURL *logsDirectory = [[fileManager homeDirectoryForCurrentUser]
-        URLByAppendingPathComponent:@"Library/Logs"];
-    NSError *error = nil;
-    if (![fileManager createDirectoryAtURL:logsDirectory
-               withIntermediateDirectories:YES
-                                attributes:nil
-                                     error:&error]) {
-        @throw [NSException exceptionWithName:@"NZBMonkeyLogError"
-                                       reason:error.localizedDescription
-                                     userInfo:nil];
+- (NSString *)lastErrorLineFromOutput:(NSData *)output {
+    NSString *text = [[NSString alloc] initWithData:output encoding:NSUTF8StringEncoding];
+    if (text == nil) {
+        text = [[NSString alloc] initWithData:output encoding:NSISOLatin1StringEncoding];
     }
-
-    NSURL *logURL = [logsDirectory URLByAppendingPathComponent:@"nzb-monkey-go.log"];
-    if (![fileManager fileExistsAtPath:logURL.path]) {
-        [fileManager createFileAtPath:logURL.path contents:nil attributes:nil];
+    NSArray<NSString *> *lines = [text componentsSeparatedByCharactersInSet:NSCharacterSet.newlineCharacterSet];
+    NSCharacterSet *whitespace = NSCharacterSet.whitespaceAndNewlineCharacterSet;
+    NSString *lastLine = nil;
+    NSString *lastErrorLine = nil;
+    for (NSString *line in lines) {
+        NSString *trimmedLine = [line stringByTrimmingCharactersInSet:whitespace];
+        if (trimmedLine.length == 0) {
+            continue;
+        }
+        lastLine = trimmedLine;
+        if ([trimmedLine localizedCaseInsensitiveContainsString:@"ERROR:"]) {
+            lastErrorLine = trimmedLine;
+        }
     }
-    NSFileHandle *handle = [NSFileHandle fileHandleForWritingAtPath:logURL.path];
-    if (handle == nil) {
-        @throw [NSException exceptionWithName:@"NZBMonkeyLogError"
-                                       reason:@"Unable to open the NZB Monkey Go log file."
-                                     userInfo:nil];
-    }
-    [handle seekToEndOfFile];
-    NSString *marker = [NSString stringWithFormat:@"\n--- nzblnk request %@ ---\n", NSDate.date];
-    [handle writeData:[marker dataUsingEncoding:NSUTF8StringEncoding]];
-    task.standardOutput = handle;
-    task.standardError = handle;
-    return logURL;
+    return lastErrorLine ?: lastLine ?: @"No error details were reported.";
 }
 
 - (void)showAlert:(NSString *)message informativeText:(NSString *)informativeText {

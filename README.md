@@ -50,10 +50,8 @@ A legacy configuration beside the executable is migrated automatically only whil
 that file is still present. Replacing the old `.app` first removes its embedded
 configuration, so the new app cannot recover it.
 
-Debug and URL-handler output is written to `~/Library/Logs/nzb-monkey-go.log`.
-NZBLNK links, extraction passwords and password-bearing filenames are redacted
-from new log entries. Existing log entries are not rewritten; review logs before
-sharing them as they may still contain NZB titles, server details or older secrets.
+The macOS URL handler does not write a separate log. Enable `debug = true` in
+`config.txt` to write the debug log to `~/Library/Logs/nzb-monkey-go.log`.
 
 If a push to a SABnzbd or NZBGet server on the local network fails with
 `no route to host`, allow NZB Monkey Go in macOS System Settings >
@@ -63,6 +61,20 @@ includes `NSLocalNetworkUsageDescription` to explain this permission.
 When the `EXECUTE` target is enabled, a missing configured `nzbsavepath` is created
 automatically. This is required for links opened from a browser, where no terminal
 is available to answer an interactive directory-creation prompt.
+
+## Logging
+
+If debug logging is enabled, the log file is written to the following locations:
+
+- Windows: `logfile.txt` in the same directory as the executable
+- Linux: `/tmp/nzb-monkey-go.log`
+- macOS: `~/Library/Logs/nzb-monkey-go.log`
+
+**CAUTION:** If debug logging is enabled, the log file contains all NZBLNK
+information, including passwords where specified, as well as the URLs accessed.
+These URLs may contain sensitive information such as usernames, passwords and/or
+API keys. The debug log file should be inspected and any sensitive information
+removed before the log file is shared with third parties.
 
 ## Contribution
 

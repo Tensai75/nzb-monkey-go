@@ -9,7 +9,7 @@ import (
 	"testing"
 )
 
-func TestLoggerRedactsSecretsFromConsoleAndDebugLog(t *testing.T) {
+func TestLoggerPreservesSecretsInConsoleAndDebugLog(t *testing.T) {
 	stdout, debug := captureLogs(t, func() {
 		args.Password = "test-pass & value"
 		args.Nzblnk = "nzblnk://?h=test-header&p=" + url.QueryEscape(args.Password)
@@ -20,12 +20,12 @@ func TestLoggerRedactsSecretsFromConsoleAndDebugLog(t *testing.T) {
 	})
 	for name, output := range map[string]string{"console": stdout, "debug log": debug} {
 		for _, secret := range []string{"nzblnk://", "test-pass & value", url.QueryEscape("test-pass & value"), "older-test-password"} {
-			if strings.Contains(output, secret) {
-				t.Errorf("%s exposed a secret", name)
+			if !strings.Contains(output, secret) {
+				t.Errorf("%s did not preserve %q", name, secret)
 			}
 		}
-		if !strings.Contains(output, "[redacted]") || !strings.Contains(output, "100% complete") {
-			t.Errorf("%s lost redaction markers or safe diagnostics", name)
+		if strings.Contains(output, "[redacted]") || !strings.Contains(output, "100% complete") {
+			t.Errorf("%s altered the message or lost safe diagnostics", name)
 		}
 	}
 }
