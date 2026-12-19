@@ -1,5 +1,10 @@
 ## Change log
 
+#### latest
+
+- directsearch: fix: better handling of overview timeouts and cancellation
+- general: update dependencies and Go version to 1.26.0
+
 #### v0.3.3
 
 - directsearch: fix: avoid overview reader restart deadlock on simultaneous timeouts during message scan
