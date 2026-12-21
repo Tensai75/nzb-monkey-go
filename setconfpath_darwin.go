@@ -27,40 +27,35 @@ func setConfPath() {
 		}
 
 		legacyConfFile := filepath.Join(appPath, "config.txt")
-		if err := migrateDarwinConfig(legacyConfFile, confFile); err != nil {
+		migrated, err := migrateDarwinConfig(legacyConfFile, confFile)
+		if err != nil {
 			Log.Error("Error migrating config file from %s to %s: %s", legacyConfFile, confFile, err.Error())
 			exit(1)
+		}
+		if migrated {
+			Log.Warn("Configuration migrated successfully. The old NZB Monkey Go app bundle can now be removed.")
 		}
 	}
 }
 
-func migrateDarwinConfig(oldPath string, newPath string) error {
+func migrateDarwinConfig(oldPath string, newPath string) (bool, error) {
 	if _, err := os.Stat(newPath); err == nil {
-		if _, oldErr := os.Stat(oldPath); oldErr == nil {
-			Log.Info("Removing migrated config file from old location %s", oldPath)
-			return os.Remove(oldPath)
-		} else if !errors.Is(oldErr, os.ErrNotExist) {
-			return oldErr
-		}
-		return nil
+		return false, nil
 	} else if !errors.Is(err, os.ErrNotExist) {
-		return err
+		return false, err
 	}
 
 	data, err := os.ReadFile(oldPath)
 	if errors.Is(err, os.ErrNotExist) {
-		return nil
+		return false, nil
 	}
 	if err != nil {
-		return err
+		return false, err
 	}
 
-	Log.Info("Old config file detected. Moving config file from %s to %s", oldPath, newPath)
+	Log.Info("Old config file detected. Copying config file from %s to %s", oldPath, newPath)
 	if err := os.WriteFile(newPath, data, 0600); err != nil {
-		return err
+		return false, err
 	}
-	if err := os.Remove(oldPath); err != nil {
-		return err
-	}
-	return nil
+	return true, nil
 }

@@ -45,8 +45,12 @@ func TestSetConfPathUsesApplicationSupportAndMigratesLegacyConfig(t *testing.T) 
 	if string(gotConfig) != string(wantConfig) {
 		t.Fatalf("migrated config = %q, want %q", gotConfig, wantConfig)
 	}
-	if _, err := os.Stat(legacyPath); !os.IsNotExist(err) {
-		t.Fatalf("legacy config still exists or stat failed: %v", err)
+	gotLegacy, err := os.ReadFile(legacyPath)
+	if err != nil {
+		t.Fatalf("reading legacy config: %v", err)
+	}
+	if string(gotLegacy) != string(wantConfig) {
+		t.Fatalf("legacy config changed = %q, want %q", gotLegacy, wantConfig)
 	}
 	wantLogPath := filepath.Join(homePath, "Library", "Logs", "nzb-monkey-go.log")
 	if logFilePath != wantLogPath {
@@ -75,7 +79,39 @@ func TestSetConfPathHonorsExplicitConfig(t *testing.T) {
 	}
 }
 
-func TestMigrateDarwinConfigRemovesLegacyFileWhenDestinationExists(t *testing.T) {
+func TestMigrateDarwinConfigCopiesLegacyFile(t *testing.T) {
+	dir := t.TempDir()
+	oldPath := filepath.Join(dir, "old-config.txt")
+	newPath := filepath.Join(dir, "new-config.txt")
+	want := []byte("old")
+	if err := os.WriteFile(oldPath, want, 0600); err != nil {
+		t.Fatal(err)
+	}
+
+	migrated, err := migrateDarwinConfig(oldPath, newPath)
+	if err != nil {
+		t.Fatalf("migrateDarwinConfig() error = %v", err)
+	}
+	if !migrated {
+		t.Fatal("migrateDarwinConfig() did not report a successful migration")
+	}
+	got, err := os.ReadFile(newPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(got) != string(want) {
+		t.Fatalf("migrated config = %q, want %q", got, want)
+	}
+	legacy, err := os.ReadFile(oldPath)
+	if err != nil {
+		t.Fatalf("reading legacy config: %v", err)
+	}
+	if string(legacy) != string(want) {
+		t.Fatalf("legacy config changed = %q, want %q", legacy, want)
+	}
+}
+
+func TestMigrateDarwinConfigPreservesLegacyFileWhenDestinationExists(t *testing.T) {
 	dir := t.TempDir()
 	oldPath := filepath.Join(dir, "old-config.txt")
 	newPath := filepath.Join(dir, "new-config.txt")
@@ -86,11 +122,19 @@ func TestMigrateDarwinConfigRemovesLegacyFileWhenDestinationExists(t *testing.T)
 		t.Fatal(err)
 	}
 
-	if err := migrateDarwinConfig(oldPath, newPath); err != nil {
+	migrated, err := migrateDarwinConfig(oldPath, newPath)
+	if err != nil {
 		t.Fatalf("migrateDarwinConfig() error = %v", err)
 	}
-	if _, err := os.Stat(oldPath); !os.IsNotExist(err) {
-		t.Fatalf("legacy config still exists or stat failed: %v", err)
+	if migrated {
+		t.Fatal("migrateDarwinConfig() migrated an existing destination")
+	}
+	legacy, err := os.ReadFile(oldPath)
+	if err != nil {
+		t.Fatalf("reading legacy config: %v", err)
+	}
+	if string(legacy) != "old" {
+		t.Fatalf("legacy config changed = %q, want %q", legacy, "old")
 	}
 	data, err := os.ReadFile(newPath)
 	if err != nil {
