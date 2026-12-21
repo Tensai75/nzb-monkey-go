@@ -35,6 +35,8 @@ var (
 	appPath                   string
 	homePath                  string
 	tempPath                  string
+	logFile                   string
+	confFile                  string
 	results                   = make([]Result, 0)
 	filesColor, segmentsColor func(a ...interface{}) string
 	red                       = color.New(color.FgRed).SprintFunc()
@@ -57,6 +59,7 @@ func init() {
 		exit(1)
 	}
 	tempPath = os.TempDir()
+	setPaths()
 
 	// change working directory
 	// important for url protocol handling (otherwise work dir will be system32 on windows)

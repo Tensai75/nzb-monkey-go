@@ -151,9 +151,9 @@ func loadConfig() {
 	iniOption := ini.LoadOptions{
 		IgnoreInlineComment: true,
 	}
-	cfg, err := ini.LoadSources(iniOption, confPath)
+	cfg, err := ini.LoadSources(iniOption, confFile)
 	if err != nil {
-		Log.Error("Unable to load configuration file '%s': %s", confPath, err.Error())
+		Log.Error("Unable to load configuration file '%s': %s", confFile, err.Error())
 		exit(1)
 	}
 

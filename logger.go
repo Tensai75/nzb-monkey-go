@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"log"
 	"os"
+	"path/filepath"
 	"strings"
 
 	"github.com/acarl005/stripansi"
@@ -20,9 +21,9 @@ type Logger struct {
 
 // global error logger variables
 var (
-	logFile *os.File
-	logger  *log.Logger
-	Log     = Logger{
+	loggerFile *os.File
+	logger     *log.Logger
+	Log        = Logger{
 		Error: logError,
 		Warn:  logWarn,
 		Info:  logInfo,
@@ -56,8 +57,8 @@ func logEntry(logType string, logText string, vars ...interface{}) {
 	message := fmt.Sprintf(logText, vars...)
 
 	// init logger if nil
-	if args.Debug && logFile == nil {
-		initLogger(logFilePath)
+	if args.Debug && loggerFile == nil {
+		initLogger(logFile)
 	}
 
 	// log error
@@ -107,8 +108,15 @@ func logEntry(logType string, logText string, vars ...interface{}) {
 
 func initLogger(file string) {
 	var err error
-	if logFile, err = os.OpenFile(file, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0666); err == nil {
-		logger = log.New(logFile, "", log.Ldate|log.Ltime)
+	// Make sure path to log file exists
+	if err := os.MkdirAll(filepath.Dir(file), 0700); err != nil {
+		color.Set(color.FgRed)
+		fmt.Printf("   ERROR: Fatal error while creating log file directory '%s': %s\n", filepath.Dir(file), err.Error())
+		color.Unset()
+		exit(1)
+	}
+	if loggerFile, err = os.OpenFile(file, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0666); err == nil {
+		logger = log.New(loggerFile, "", log.Ldate|log.Ltime)
 		logger.Printf("INFO: %s %s started", appName, appVersion)
 	} else {
 		color.Set(color.FgRed)
@@ -120,7 +128,7 @@ func initLogger(file string) {
 
 func logClose() {
 	// clean up
-	if logFile != nil {
-		logFile.Close()
+	if loggerFile != nil {
+		loggerFile.Close()
 	}
 }

@@ -5,6 +5,7 @@ import (
 	"log"
 	"net/url"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -30,12 +31,41 @@ func TestLoggerPreservesSecretsInConsoleAndDebugLog(t *testing.T) {
 	}
 }
 
+func TestLoggerWithDebugDisabled(t *testing.T) {
+	stdout, debug := captureLogs(t, func() {
+		args.Debug = false
+		Log.Info("visible message")
+		Log.Debug("hidden message")
+	})
+	if !strings.Contains(stdout, "visible message") || strings.Contains(stdout, "hidden message") {
+		t.Errorf("console output = %q", stdout)
+	}
+	if debug != "" {
+		t.Errorf("debug output = %q, want empty", debug)
+	}
+}
+
+func TestInitLoggerWritesToConfiguredPath(t *testing.T) {
+	originalLogger, originalLoggerFile := logger, loggerFile
+	t.Cleanup(func() { logger, loggerFile = originalLogger, originalLoggerFile })
+	path := filepath.Join(t.TempDir(), "debug.log")
+	initLogger(path)
+	logger.Print("test log entry")
+	logClose()
+
+	data, err := os.ReadFile(path)
+	if err != nil || !strings.Contains(string(data), "test log entry") {
+		t.Fatalf("log contents = %q, error = %v", data, err)
+	}
+}
+
 func captureLogs(t *testing.T, write func()) (string, string) {
 	t.Helper()
 	originalArgs := args
 	originalStdout := os.Stdout
 	originalLogFile := logFile
 	originalLogger := logger
+	originalLoggerFile := loggerFile
 	console, err := os.CreateTemp(t.TempDir(), "console")
 	if err != nil {
 		t.Fatal(err)
@@ -45,12 +75,13 @@ func captureLogs(t *testing.T, write func()) (string, string) {
 		os.Stdout = originalStdout
 		logFile = originalLogFile
 		logger = originalLogger
+		loggerFile = originalLoggerFile
 		console.Close()
 	}()
 	var debug bytes.Buffer
 	args.Debug = true
 	os.Stdout = console
-	logFile = console // Prevent initLogger from opening the user's real log.
+	loggerFile = console // Prevent initLogger from opening the user's real log.
 	logger = log.New(&debug, "", 0)
 
 	write()
