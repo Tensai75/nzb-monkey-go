@@ -3,7 +3,6 @@ package main
 import (
 	"crypto/tls"
 	"encoding/base64"
-	"errors"
 	"fmt"
 	"io"
 	"maps"
@@ -39,7 +38,7 @@ func postURLWithHeaders(rawURL string, body io.Reader, contentType string, heade
 func doRequest(client *http.Client, method string, rawURL string, body io.Reader, contentType string, headers map[string]string) ([]byte, error) {
 	req, err := http.NewRequest(method, rawURL, body)
 	if err != nil {
-		return nil, fmt.Errorf("unable to create HTTP request: %w", withoutURL(err))
+		return nil, err
 	}
 
 	for key, value := range headers {
@@ -52,7 +51,7 @@ func doRequest(client *http.Client, method string, rawURL string, body io.Reader
 
 	resp, err := client.Do(req)
 	if err != nil {
-		return nil, fmt.Errorf("%s request failed: %w", method, withoutURL(err))
+		return nil, err
 	}
 	defer resp.Body.Close()
 
@@ -66,16 +65,6 @@ func doRequest(client *http.Client, method string, rawURL string, body io.Reader
 	}
 
 	return responseBody, nil
-}
-
-// URL errors include the complete request URL, which can contain credentials.
-// Strip every URL wrapper, including nested transport errors, but keep the cause.
-func withoutURL(err error) error {
-	var urlErr *url.Error
-	for errors.As(err, &urlErr) {
-		err = urlErr.Err
-	}
-	return err
 }
 
 // request builds and executes an HTTP request for a target, constructing the URL from the
@@ -110,7 +99,7 @@ func request(conf any, httpMethod string, path string, headers map[string]string
 	// append the query parameters
 	u, err := url.Parse(fullUrl)
 	if err != nil {
-		return nil, fmt.Errorf("invalid target URL: %w", withoutURL(err))
+		return nil, err
 	}
 	q := u.Query()
 	for k, v := range queryParameters {
