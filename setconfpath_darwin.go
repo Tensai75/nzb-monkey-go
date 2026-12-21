@@ -33,7 +33,7 @@ func setConfPath() {
 			exit(1)
 		}
 		if migrated {
-			Log.Warn("Configuration migrated successfully. The old NZB Monkey Go app bundle can now be removed.")
+			Log.Info("Configuration migrated successfully.")
 		}
 	}
 }
@@ -56,6 +56,9 @@ func migrateDarwinConfig(oldPath string, newPath string) (bool, error) {
 	Log.Info("Old config file detected. Copying config file from %s to %s", oldPath, newPath)
 	if err := os.WriteFile(newPath, data, 0600); err != nil {
 		return false, err
+	}
+	if err := os.Remove(oldPath); err != nil {
+		Log.Warn("Could not delete the legacy config file %s: %s. Please delete this file manually.", oldPath, err.Error())
 	}
 	return true, nil
 }

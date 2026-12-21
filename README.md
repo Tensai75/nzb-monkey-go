@@ -47,8 +47,13 @@ outside the signed application bundle.
 3. Replace the old `.app` only after preserving the configuration.
 
 A legacy configuration beside the executable is migrated automatically only while
-that file is still present. Replacing the old `.app` first removes its embedded
-configuration, so the new app cannot recover it.
+that file is still present, no configuration exists at the new location, and no
+explicit `--config` path is provided. After copying the file, the app attempts to
+delete the legacy file. If deletion fails, migration still succeeds and a warning
+asks you to delete the legacy file manually.
+
+Replacing the old `.app` first removes its embedded configuration, so the new app
+cannot recover it.
 
 The macOS URL handler does not write a separate log. Enable `debug = true` in
 `config.txt` to write the debug log to `~/Library/Logs/nzb-monkey-go.log`.

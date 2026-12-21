@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"testing"
@@ -45,12 +46,8 @@ func TestSetConfPathUsesApplicationSupportAndMigratesLegacyConfig(t *testing.T) 
 	if string(gotConfig) != string(wantConfig) {
 		t.Fatalf("migrated config = %q, want %q", gotConfig, wantConfig)
 	}
-	gotLegacy, err := os.ReadFile(legacyPath)
-	if err != nil {
-		t.Fatalf("reading legacy config: %v", err)
-	}
-	if string(gotLegacy) != string(wantConfig) {
-		t.Fatalf("legacy config changed = %q, want %q", gotLegacy, wantConfig)
+	if _, err := os.Stat(legacyPath); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("legacy config still exists or cannot be checked: %v", err)
 	}
 	wantLogPath := filepath.Join(homePath, "Library", "Logs", "nzb-monkey-go.log")
 	if logFilePath != wantLogPath {
@@ -102,12 +99,24 @@ func TestMigrateDarwinConfigCopiesLegacyFile(t *testing.T) {
 	if string(got) != string(want) {
 		t.Fatalf("migrated config = %q, want %q", got, want)
 	}
-	legacy, err := os.ReadFile(oldPath)
-	if err != nil {
-		t.Fatalf("reading legacy config: %v", err)
+	if _, err := os.Stat(oldPath); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("legacy config still exists or cannot be checked: %v", err)
 	}
-	if string(legacy) != string(want) {
-		t.Fatalf("legacy config changed = %q, want %q", legacy, want)
+}
+
+func TestMigrateDarwinConfigPreservesLegacyFileWhenCopyFails(t *testing.T) {
+	dir := t.TempDir()
+	oldPath := filepath.Join(dir, "old-config.txt")
+	if err := os.WriteFile(oldPath, []byte("old"), 0600); err != nil {
+		t.Fatal(err)
+	}
+
+	migrated, err := migrateDarwinConfig(oldPath, filepath.Join(dir, "missing", "new-config.txt"))
+	if err == nil || migrated {
+		t.Fatalf("migrateDarwinConfig() = %v, %v; want false and an error", migrated, err)
+	}
+	if data, err := os.ReadFile(oldPath); err != nil || string(data) != "old" {
+		t.Errorf("legacy config = %q, error = %v", data, err)
 	}
 }
 
