@@ -175,5 +175,14 @@ show_counter = true
 # Only allow one instance of the direct search to run at the same time
 # (prevents too many connection errors if more than one search is started at the same time)
 one_instance_only = true
+# Keep a small index of the subjects already scanned, so that later searches in the
+# same group and time range can skip the parts that cannot contain the header
+# (the header must be a whole word of the subject, as the names in NZBLNK links are)
+disable_index = false
+# Maximum size of the index per group in MB (default = 200, -1 = no limit)
+index_max_mb = 200
+# Days after which index entries and the index of unused groups are deleted
+# (default = 30, -1 = never)
+index_max_age_days = 30
 `, "\n")
 }

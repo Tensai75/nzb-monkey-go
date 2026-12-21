@@ -107,6 +107,9 @@ type DirectSearch struct {
 	OneInstanceOnly            bool   `ini:"one_instance_only"`
 	BoundariesScannerStep      int    `ini:"boundaries_scanner_step"`
 	BoundariesScannerTolerance int    `ini:"boundaries_scanner_tolerance"`
+	DisableIndex               bool   `ini:"disable_index"`
+	IndexMaxMB                 int    `ini:"index_max_mb"`
+	IndexMaxAgeDays            int    `ini:"index_max_age_days"`
 }
 
 // configuration structure
