@@ -49,47 +49,68 @@
     NSPipe *outputPipe = [NSPipe pipe];
     NSMutableData *outputData = [NSMutableData data];
     NSFileHandle *readHandle = outputPipe.fileHandleForReading;
+    __block BOOL taskFinished = NO;
+    __block BOOL pipeFinished = NO;
+    __block NSInteger terminationStatus = 0;
+    __block BOOL finishStarted = NO;
+
+    __weak NSTask *weakTask = task;
+    __weak typeof(self) weakSelf = self;
+    void (^finishIfReady)(void) = ^{
+        NSData *capturedOutput = nil;
+        NSInteger status = 0;
+        @synchronized (outputData) {
+            if (!taskFinished || !pipeFinished || finishStarted) {
+                return;
+            }
+            finishStarted = YES;
+            capturedOutput = [outputData copy];
+            status = terminationStatus;
+        }
+
+        dispatch_async(dispatch_get_main_queue(), ^{
+            typeof(self) strongSelf = weakSelf;
+            if (strongSelf == nil) {
+                return;
+            }
+            NSTask *strongTask = weakTask;
+            if (strongTask != nil) {
+                [strongSelf.activeTasks removeObjectIdenticalTo:strongTask];
+            }
+            if (status != 0) {
+                [strongSelf showAlert:@"NZB Monkey Go could not process the link."
+                      informativeText:[NSString stringWithFormat:@"%@\n\nEnable debug = true in config.txt for more details.",
+                                                                      [strongSelf lastErrorLineFromOutput:capturedOutput]]];
+            }
+            if (strongSelf.activeTasks.count == 0) {
+                [NSApp terminate:nil];
+            }
+        });
+    };
+
     readHandle.readabilityHandler = ^(NSFileHandle *handle) {
         NSData *data = handle.availableData;
-        if (data.length > 0) {
-            @synchronized (outputData) {
+        @synchronized (outputData) {
+            if (data.length > 0) {
                 [outputData appendData:data];
+            } else {
+                pipeFinished = YES;
+                handle.readabilityHandler = nil;
             }
         }
+        finishIfReady();
     };
     task.standardOutput = outputPipe;
     task.standardError = outputPipe;
 
     @try {
         [self.activeTasks addObject:task];
-        __weak NSTask *weakTask = task;
-        __weak typeof(self) weakSelf = self;
         task.terminationHandler = ^(NSTask *finishedTask) {
-            readHandle.readabilityHandler = nil;
-            NSData *remaining = [readHandle readDataToEndOfFile];
-            NSData *capturedOutput;
             @synchronized (outputData) {
-                [outputData appendData:remaining];
-                capturedOutput = [outputData copy];
+                taskFinished = YES;
+                terminationStatus = finishedTask.terminationStatus;
             }
-            dispatch_async(dispatch_get_main_queue(), ^{
-                typeof(self) strongSelf = weakSelf;
-                if (strongSelf == nil) {
-                    return;
-                }
-                NSTask *strongTask = weakTask;
-                if (strongTask != nil) {
-                    [strongSelf.activeTasks removeObjectIdenticalTo:strongTask];
-                }
-                if (finishedTask.terminationStatus != 0) {
-                    [strongSelf showAlert:@"NZB Monkey Go could not process the link."
-                          informativeText:[NSString stringWithFormat:@"%@\n\nEnable debug = true in config.txt for more details.",
-                                                                      [strongSelf lastErrorLineFromOutput:capturedOutput]]];
-                }
-                if (strongSelf.activeTasks.count == 0) {
-                    [NSApp terminate:nil];
-                }
-            });
+            finishIfReady();
         };
         [task launch];
     } @catch (NSException *exception) {
