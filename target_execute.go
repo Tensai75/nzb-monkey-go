@@ -3,6 +3,7 @@ package main
 import (
 	"archive/zip"
 	"compress/flate"
+	"errors"
 	"fmt"
 	"io"
 	"io/fs"
@@ -42,23 +43,8 @@ func execute_push(nzb string, category string) error {
 		return err
 	}
 
-	if _, err := os.Stat(path); os.IsNotExist(err) {
-		Log.Warn("Path '%s' does not exist", path)
-		for {
-			fmt.Printf("   Creating path '%s'? (y/N): ", path)
-			str := inputReader()
-			if str == "y" || str == "Y" {
-				fmt.Println()
-				Log.Info("Creating path '%s' ...", path)
-				if err := os.MkdirAll(path, os.ModePerm); err != nil {
-					return fmt.Errorf("unable to save NZB file: error creating path '%s': %s", path, err.Error())
-				}
-				break
-
-			} else if str == "N" {
-				return fmt.Errorf("unable to save NZB file: path '%s' does not exist", path)
-			}
-		}
+	if err := ensureDirectory(path); err != nil {
+		return fmt.Errorf("unable to save NZB file: %w", err)
 	}
 
 	// clean up files before writing new one
@@ -109,6 +95,26 @@ func execute_push(nzb string, category string) error {
 
 	return nil
 
+}
+
+func ensureDirectory(path string) error {
+	info, err := os.Stat(path)
+	if err == nil {
+		if !info.IsDir() {
+			return fmt.Errorf("path '%s' exists but is not a directory", path)
+		}
+		return nil
+	}
+	if !errors.Is(err, os.ErrNotExist) {
+		return fmt.Errorf("unable to access path '%s': %w", path, err)
+	}
+
+	Log.Warn("Path '%s' does not exist", path)
+	Log.Info("Creating path '%s' ...", path)
+	if err := os.MkdirAll(path, 0755); err != nil {
+		return fmt.Errorf("error creating path '%s': %w", path, err)
+	}
+	return nil
 }
 
 func writeFile(path string, fileName string, file string, compress bool, zipFileName string) (string, error) {

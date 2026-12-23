@@ -32,6 +32,55 @@ For Arch Linux / Manjao user a AUR package is kindly provided by [nzb-tuxxx](htt
 Please see the beta app bundle release here: [NZB Monkey Go v0.4.0-beta1 (darwin only)](https://github.com/Tensai75/nzb-monkey-go/releases/tag/v0.4.0-beta1).
 Feedback and error reports are welcome!
 
+The app bundle receives `nzblnk://` links from macOS and forwards them to the bundled
+command-line tool. Its configuration is stored at
+`~/Library/Application Support/nzb-monkey-go/config.txt`, keeping mutable settings
+outside the signed application bundle.
+
+**Before replacing an older app bundle**, preserve its settings:
+
+1. Copy `NZBMonkeyGo.app/Contents/MacOS/config.txt` (if present) to a safe backup
+   location. In Finder, use **Show Package Contents** to access the old app's files.
+2. Create `~/Library/Application Support/nzb-monkey-go` if needed and copy the
+   backed-up file there as `config.txt`. If a configuration already exists there,
+   keep it unless you explicitly want to restore the old settings.
+3. Replace the old `.app` only after preserving the configuration.
+
+A legacy configuration beside the executable is migrated automatically only while
+that file is still present, no configuration exists at the new location, and no
+explicit `--config` path is provided. After copying the file, the app attempts to
+delete the legacy file. If deletion fails, migration still succeeds and a warning
+asks you to delete the legacy file manually.
+
+Replacing the old `.app` first removes its embedded configuration, so the new app
+cannot recover it.
+
+The macOS URL handler does not write a separate log. Enable `debug = true` in
+`config.txt` to write the debug log to `~/Library/Logs/nzb-monkey-go.log`.
+
+If a push to a SABnzbd or NZBGet server on the local network fails with
+`no route to host`, allow NZB Monkey Go in macOS System Settings >
+Privacy & Security > Local Network, then retry the NZBLNK link. The app
+includes `NSLocalNetworkUsageDescription` to explain this permission.
+
+When the `EXECUTE` target is enabled, a missing configured `nzbsavepath` is created
+automatically. This is required for links opened from a browser, where no terminal
+is available to answer an interactive directory-creation prompt.
+
+## Logging
+
+If debug logging is enabled, the log file is written to the following locations:
+
+- Windows: `logfile.txt` in the same directory as the executable
+- Linux: `/tmp/nzb-monkey-go.log`
+- macOS: `~/Library/Logs/nzb-monkey-go.log`
+
+**CAUTION:** If debug logging is enabled, the log file contains all NZBLNK
+information, including passwords where specified, as well as the URLs accessed.
+These URLs may contain sensitive information such as usernames, passwords and/or
+API keys. The debug log file should be inspected and any sensitive information
+removed before the log file is shared with third parties.
+
 ## Contribution
 
 Please refer to [CONTRIBUTION.md](CONTRIBUTION.md).
