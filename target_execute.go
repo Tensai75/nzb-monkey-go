@@ -50,12 +50,12 @@ func execute_push(nzb string, category string) error {
 			if str == "y" || str == "Y" {
 				fmt.Println()
 				Log.Info("Creating path '%s' ...", path)
-				if err := os.MkdirAll(path, os.ModePerm); err != nil {
+				if err := os.MkdirAll(path, 0755); err != nil {
 					return fmt.Errorf("unable to save NZB file: error creating path '%s': %s", path, err.Error())
 				}
 				break
 
-			} else if str == "N" {
+			} else if str == "" || strings.EqualFold(str, "n") {
 				return fmt.Errorf("unable to save NZB file: path '%s' does not exist", path)
 			}
 		}
@@ -133,7 +133,7 @@ func writeFile(path string, fileName string, file string, compress bool, zipFile
 		}
 	} else {
 		path = filepath.Join(path, fileName+".nzb")
-		if err := os.WriteFile(path, []byte(file), os.ModePerm); err != nil {
+		if err := os.WriteFile(path, []byte(file), 0644); err != nil {
 			return "", err
 		}
 	}
@@ -141,9 +141,15 @@ func writeFile(path string, fileName string, file string, compress bool, zipFile
 }
 
 func execute_cleanup(path string) {
+	if conf.Execute.CleanUpMaxAge < 0 {
+		Log.Warn("Invalid negative clean_up_max_age - skipping cleanup")
+		return
+	}
 	Log.Info("Cleaning up nzb folder '%s'", path)
 	if files, err := os.ReadDir(path); err == nil {
 		delete_files(files, path, 0)
+	} else {
+		Log.Warn("Error reading nzb folder during cleanup: %v", err)
 	}
 }
 
@@ -157,7 +163,7 @@ func delete_files(files []fs.DirEntry, path string, level int) {
 					delete_files(files, filePath, level+1)
 				}
 			} else {
-				if info.Mode().IsRegular() && time.Since(info.ModTime()) > time.Hour*time.Duration(conf.Execute.CleanUpMaxAge*24) && filepath.Ext(file.Name()) == ".nzb" {
+				if info.Mode().IsRegular() && time.Since(info.ModTime()) > time.Hour*time.Duration(conf.Execute.CleanUpMaxAge*24) && (filepath.Ext(file.Name()) == ".nzb" || filepath.Ext(file.Name()) == ".zip") {
 					Log.Info("Deleting file '%s'", filePath)
 					if err := os.Remove(filePath); err != nil {
 						Log.Warn("Error deleting file '%s' during cleanup: %v", filePath, err)
