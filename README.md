@@ -34,4 +34,4 @@ Feedback and error reports are welcome!
 
 ## Contribution
 
-Feel free to send pull requests.
+Please refer to [CONTRIBUTION.md](CONTRIBUTION.md).
