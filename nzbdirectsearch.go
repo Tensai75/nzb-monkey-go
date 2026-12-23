@@ -4,8 +4,10 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"os"
 	"path/filepath"
 	"sort"
+	"strings"
 	"sync"
 	"time"
 
@@ -103,6 +105,20 @@ func nzbdirectsearch(engine SearchEngine, name string) error {
 		OverviewTimeout:            uint(conf.Directsearch.OverviewTimeout),
 		BoundariesScannerStep:      uint(conf.Directsearch.BoundariesScannerStep),
 		BoundariesScannerTolerance: uint(conf.Directsearch.BoundariesScannerTolerance),
+	}
+	if !conf.Directsearch.DisableIndex {
+		directSearchConfig.IndexDir = directSearchIndexDir()
+		// 0 (also for a missing setting) means the default, a negative value no limit.
+		maxMB := conf.Directsearch.IndexMaxMB
+		if maxMB == 0 {
+			maxMB = 200
+		}
+		directSearchConfig.IndexMaxBytes = int64(max(maxMB, 0)) << 20
+		maxAgeDays := conf.Directsearch.IndexMaxAgeDays
+		if maxAgeDays == 0 {
+			maxAgeDays = 30
+		}
+		directSearchConfig.IndexMaxAge = time.Duration(max(maxAgeDays, 0)) * 24 * time.Hour
 	}
 	err := directSearch.SetConfig(directSearchConfig)
 	if err != nil {
@@ -228,6 +244,9 @@ func searchInGroup(group string) ([]*nzbparser.Nzb, error) {
 		peakMbitPerSecond = float64(peakBytesPerSecond) * 8 / 1000000
 	}
 	Log.Info("Scan completed in %s with %s messages processed", formattedDuration, formattedLinesRead)
+	if stats := directSearch.GetIndexStats(); stats.Enabled {
+		Log.Info("Index: %d of %d blocks skipped, %d blocks added", stats.BlocksSkipped, stats.BlocksTotal, stats.BlocksAdded)
+	}
 	Log.Info("Average rate: %s messages/s / %.2f Mbit/s", formattedAverageMessagesPerSecond, averageMbitPerSecond)
 	Log.Info("Peak rate:    %s messages/s / %.2f Mbit/s", formatedPeakMessagesPerSecond, peakMbitPerSecond)
 	fmt.Println()
@@ -288,7 +307,7 @@ func scanForHeader(boundaries nntpDirectSearch.BoundariesScannerResult) ([]*nzbp
 	// scan for header
 	var nzbFiles []*nzbparser.Nzb
 	nzbFiles, err = directSearch.MessageScanner(args.Header, firstMessageID, lastMessageID, iterationFunc)
-	bar.ChangeMax64(int64(directSearch.GetLinesRead()))
+	bar.ChangeMax64(int64(directSearch.GetLinesRead() + directSearch.GetIndexStats().MessagesSkipped))
 	bar.Finish()
 	fmt.Println()
 	if err != nil {
@@ -344,4 +363,20 @@ func acquireLock() (*fslock.Lock, error) {
 		return nil, err
 	}
 	return lock, nil
+}
+
+// directSearchIndexDir returns the directory for the subject index of the configured
+// server. Article numbers differ between servers, so each host gets its own folder.
+func directSearchIndexDir() string {
+	base, err := os.UserCacheDir()
+	if err != nil {
+		base = appPath
+	}
+	host := strings.Map(func(r rune) rune {
+		if r == '/' || r == '\\' || r == ':' {
+			return '_'
+		}
+		return r
+	}, strings.ToLower(conf.Directsearch.Host))
+	return filepath.Join(base, "nzb-monkey-go", "index", host)
 }
