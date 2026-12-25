@@ -163,7 +163,13 @@ func delete_files(files []fs.DirEntry, path string, level int) {
 					delete_files(files, filePath, level+1)
 				}
 			} else {
-				if info.Mode().IsRegular() && time.Since(info.ModTime()) > time.Hour*time.Duration(conf.Execute.CleanUpMaxAge*24) && filepath.Ext(file.Name()) == ".nzb" {
+				// zip files are only deleted when save_as_zip is active,
+				// otherwise they cannot come from this program and may
+				// be unrelated user files in the same folder
+				ext := filepath.Ext(file.Name())
+				isNzb := ext == ".nzb"
+				isZip := ext == ".zip" && conf.Execute.SaveAsZip
+				if info.Mode().IsRegular() && time.Since(info.ModTime()) > time.Hour*time.Duration(conf.Execute.CleanUpMaxAge*24) && (isNzb || isZip) {
 					Log.Info("Deleting file '%s'", filePath)
 					if err := os.Remove(filePath); err != nil {
 						Log.Warn("Error deleting file '%s' during cleanup: %v", filePath, err)
