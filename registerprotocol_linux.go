@@ -37,7 +37,7 @@ Terminal=true
 
 	fmt.Println()
 	Log.Info("Writing desktop file '%s' ... ", desktopFile)
-	err = os.MkdirAll(desktopFilePath, os.ModePerm)
+	err = os.MkdirAll(desktopFilePath, 0755)
 	if err != nil {
 		Log.Error("Failed to create directory '%s': %s", desktopFilePath, err.Error())
 		exitWithError()

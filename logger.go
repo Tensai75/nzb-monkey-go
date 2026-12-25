@@ -115,7 +115,7 @@ func initLogger(file string) {
 		color.Unset()
 		exit(1)
 	}
-	if loggerFile, err = os.OpenFile(file, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0666); err == nil {
+	if loggerFile, err = os.OpenFile(file, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0600); err == nil {
 		logger = log.New(loggerFile, "", log.Ldate|log.Ltime)
 		logger.Printf("INFO: %s %s started", appName, appVersion)
 	} else {

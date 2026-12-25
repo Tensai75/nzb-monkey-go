@@ -139,7 +139,7 @@ func writeFile(path string, fileName string, file string, compress bool, zipFile
 		}
 	} else {
 		path = filepath.Join(path, fileName+".nzb")
-		if err := os.WriteFile(path, []byte(file), os.ModePerm); err != nil {
+		if err := os.WriteFile(path, []byte(file), 0644); err != nil {
 			return "", err
 		}
 	}
