@@ -200,7 +200,7 @@ func processFoundNzb(nzb *Result) {
 	if !nzb.FilesComplete || !nzb.SegmentsComplete {
 		Log.Warn("NZB file is probably incomplete!")
 	}
-	var category = checkCategories()
+	var categories = checkCategories()
 	nzb.Nzb.Comment = fmt.Sprintf("Downloaded from %s with %s %s", nzb.SearchEngine, appName, appVersion)
 	if nzb.Nzb.Meta == nil {
 		nzb.Nzb.Meta = make(map[string]string)
@@ -214,7 +214,7 @@ func processFoundNzb(nzb *Result) {
 	var hasError bool
 	if nzbfile, err = nzbparser.WriteString(nzb.Nzb); err == nil {
 		for _, target := range conf.General.Targets {
-			if err = targets[target].push(nzbfile, category); err != nil {
+			if err = targets[target].push(nzbfile, categories[target]); err != nil {
 				Log.Error(err.Error())
 				hasError = true
 			}

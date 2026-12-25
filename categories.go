@@ -15,7 +15,12 @@ import (
 
 type Categories []string
 
-func checkCategories() string {
+func checkCategories() map[string]string {
+
+	// selected categories per target - targets may use different category
+	// names, so manual selection is repeated for every target that
+	// supports categories
+	selected := make(map[string]string)
 
 	if conf.General.Categorize == "auto" {
 		fmt.Println()
@@ -24,57 +29,70 @@ func checkCategories() string {
 			if categoryRegexp, err := regexp.Compile("(?i)" + category.regex); err == nil {
 				if categoryRegexp.Match([]byte(args.Title)) {
 					Log.Info("Using category '%s'", category.name)
-					return category.name
+					for _, target := range conf.General.Targets {
+						selected[target] = category.name
+					}
+					return selected
 				}
 			} else {
 				Log.Warn("Error in the Regexp for '%s'", category.name)
 			}
 		}
 		Log.Warn("No category did match")
-		return ""
+		return selected
 	}
 
-	if conf.General.Categorize == "manual" && targets[conf.General.Target].getCategories != nil {
-		fmt.Println()
-		Log.Info("Manual category selection")
-		Log.Info("Getting categories from %s ...", targets[conf.General.Target].name)
-		if categories, err := targets[conf.General.Target].getCategories(); err == nil {
-			if len(categories) > 0 {
-				fmt.Printf("   Please select category:\n")
-				color.Set(color.FgCyan)
-				for i, category := range categories {
-					fmt.Printf("             %d - %s\n", i+1, category)
-				}
-				fmt.Printf("             X - no category\n")
-				color.Unset()
-				input := 0
-				for input == 0 {
-					fmt.Print("   Enter the number of the category: ")
-					str := inputReader()
-					if str == "x" || str == "X" {
-						Log.Info("No category was selected")
-						return ""
-					}
-					input, err = strconv.Atoi(str)
-					if err != nil {
-						Log.Error("Not a number: %s", str)
-						continue
-					}
-					if input > 0 && input <= len(categories) {
-						Log.Info("Using category '%s'", categories[input-1])
-						return categories[input-1]
-					} else {
-						input = 0
-					}
-				}
-			} else {
-				Log.Warn("%s returned no categories", targets[conf.General.Target].name)
+	if conf.General.Categorize == "manual" {
+		asked := make(map[string]bool)
+		for _, targetName := range conf.General.Targets {
+			target, ok := targets[targetName]
+			if !ok || target.getCategories == nil || asked[targetName] {
+				continue
 			}
-		} else {
-			Log.Error("Unable to get categories: %s", err.Error())
+			asked[targetName] = true
+
+			fmt.Println()
+			Log.Info("Manual category selection")
+			Log.Info("Getting categories from %s ...", target.name)
+			categories, err := target.getCategories()
+			if err != nil {
+				Log.Error("Unable to get categories: %s", err.Error())
+				continue
+			}
+			if len(categories) == 0 {
+				Log.Warn("%s returned no categories", target.name)
+				continue
+			}
+			fmt.Printf("   Please select category for %s:\n", target.name)
+			color.Set(color.FgCyan)
+			for i, category := range categories {
+				fmt.Printf("             %d - %s\n", i+1, category)
+			}
+			fmt.Printf("             X - no category\n")
+			color.Unset()
+			input := 0
+			for input == 0 {
+				fmt.Print("   Enter the number of the category: ")
+				str := inputReader()
+				if str == "x" || str == "X" {
+					Log.Info("No category was selected")
+					break
+				}
+				input, err = strconv.Atoi(str)
+				if err != nil {
+					Log.Error("Not a number: %s", str)
+					continue
+				}
+				if input > 0 && input <= len(categories) {
+					Log.Info("Using category '%s'", categories[input-1])
+					selected[targetName] = categories[input-1]
+				} else {
+					input = 0
+				}
+			}
 		}
 	}
-	return ""
+	return selected
 }
 
 func inputReader() string {
