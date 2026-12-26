@@ -88,6 +88,11 @@ type Easynews struct {
 	OldestResult      bool   `ini:"oldest_result"`
 }
 
+type NZBKing struct {
+	Username string `ini:"username"`
+	Password string `ini:"password"`
+}
+
 type DirectSearch struct {
 	Host                       string `ini:"host"`
 	Port                       int    `ini:"port"`
@@ -120,6 +125,7 @@ type Configuration struct {
 	Categories    []CategorySettings `ini:"-"` // will hold the categories regex patterns
 	Searchengines []string           `ini:"-"` // will hold the search engines
 	Easynews      Easynews           `ini:"EASYNEWS"`
+	Nzbking       NZBKing            `ini:"NZBKING"`
 	Directsearch  DirectSearch       `ini:"DIRECTSEARCH"`
 }
 
@@ -162,6 +168,7 @@ func loadConfig() {
 		Log.Error("Unable to parse configuration file: %s", err.Error())
 		exit(1)
 	}
+	resetNZBKingSession()
 
 	// load categories
 	if cfg.HasSection("CATEGORIZER") {

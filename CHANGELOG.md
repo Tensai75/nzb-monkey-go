@@ -2,6 +2,7 @@
 
 #### latest
 
+- nzbking: add support for authenticated searches after NZBKing became login-only
 - directsearch: fix: better handling of overview timeouts and cancellation
 - general: update dependencies and Go version to 1.26.0
 

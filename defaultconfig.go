@@ -130,6 +130,14 @@ easynews = 4
 # Enable nzb direct search (settings for the nzb direct search required)
 directsearch = 5
 
+# Settings for NZBKing
+# Create a free account through the sign-in page on nzbking.com
+[NZBKING]
+# Your NZBKing username
+username = ""
+# Your NZBKing password
+password = ""
+
 # Settings for the Easynews search
 [EASYNEWS]
 # Your Easynews username

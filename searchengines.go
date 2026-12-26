@@ -44,9 +44,9 @@ var searchEngines = SearchEngines{
 		name:        "NZBKing",
 		searchURL:   "https://nzbking.com/?q=%s",
 		downloadURL: "https://nzbking.com/nzb:%s/",
-		regexString: `href="\/nzb:(.+?)\/"`,
+		regexString: `href="\/details:(.+?)\/"`,
 		groupNo:     1,
-		search:      htmlSearch,
+		search:      nzbkingSearch,
 		stringRegx: []RegexPattern{
 			{
 				pattern:     `((\.| |_)-(\.| |_)|\.|_)+`,
