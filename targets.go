@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"compress/gzip"
+	"errors"
 	"fmt"
 	"io"
 	"mime/multipart"
@@ -44,6 +45,9 @@ var targets = Targets{
 }
 
 func createMultipartBody(nzb string, filename string, compression string, compressionTypes []string) (*bytes.Buffer, string, error) {
+	if nzb == "" {
+		return nil, "", errors.New("the NZB file is empty")
+	}
 	availableCompressions := map[string]func(*bytes.Buffer) io.WriteCloser{
 		"zip": func(buffer *bytes.Buffer) io.WriteCloser {
 			return gzip.NewWriter(buffer)
