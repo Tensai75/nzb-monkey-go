@@ -15,9 +15,19 @@ import (
 
 type Categories []string
 
-func checkCategories() string {
+func checkCategories(target string, defaultConfig string) string {
+	// If a category argument is provided, it takes precedence
+	if args.Category != "" {
+		return args.Category
+	}
 
-	if conf.General.Categorize == "auto" {
+	// Determine category based on configuration
+	switch conf.General.Categorize {
+	case "default":
+		return defaultConfig
+	case "off":
+		return ""
+	case "auto":
 		fmt.Println()
 		Log.Info("Automatic checking for categories ...")
 		for _, category := range conf.Categories {
@@ -32,13 +42,14 @@ func checkCategories() string {
 		}
 		Log.Warn("No category did match")
 		return ""
-	}
-
-	if conf.General.Categorize == "manual" && targets[conf.General.Target].getCategories != nil {
+	case "manual":
+		if targets[target].getCategories == nil {
+			return ""
+		}
 		fmt.Println()
 		Log.Info("Manual category selection")
-		Log.Info("Getting categories from %s ...", targets[conf.General.Target].name)
-		if categories, err := targets[conf.General.Target].getCategories(); err == nil {
+		Log.Info("Getting categories from %s ...", targets[target].name)
+		if categories, err := targets[target].getCategories(); err == nil {
 			if len(categories) > 0 {
 				fmt.Printf("   Please select category:\n")
 				color.Set(color.FgCyan)
@@ -68,11 +79,13 @@ func checkCategories() string {
 					}
 				}
 			} else {
-				Log.Warn("%s returned no categories", targets[conf.General.Target].name)
+				Log.Warn("%s returned no categories", targets[target].name)
 			}
 		} else {
 			Log.Error("Unable to get categories: %s", err.Error())
 		}
+	default:
+		Log.Warn("Invalid categorization mode '%s'", conf.General.Categorize)
 	}
 	return ""
 }
@@ -84,7 +97,7 @@ func inputReader() string {
 		if errors.Is(err, io.EOF) { // prefered way by GoLang doc
 			os.Exit(0)
 		}
-		Log.Warn("An error occurred while reading input. Please try again", err)
+		Log.Warn("An error occurred while reading input. Please try again")
 		return ""
 	}
 	return strings.TrimSpace(input)

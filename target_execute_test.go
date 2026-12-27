@@ -42,6 +42,53 @@ func TestEnsureDirectoryRejectsExistingFile(t *testing.T) {
 	}
 }
 
+func TestExecutePushCategoryFolderValidation(t *testing.T) {
+	originalExecute, originalArgs := conf.Execute, args
+	t.Cleanup(func() { conf.Execute, args = originalExecute, originalArgs })
+
+	for _, test := range []struct {
+		name           string
+		category       string
+		categoryFolder bool
+		wantError      bool
+	}{
+		{name: "category", category: "Movies", categoryFolder: true},
+		{name: "nested category", category: filepath.Join("Movies", "Drama"), categoryFolder: true},
+		{name: "parent traversal", category: filepath.Join("..", "outside"), categoryFolder: true, wantError: true},
+		{name: "absolute path", category: string(filepath.Separator) + "outside", categoryFolder: true, wantError: true},
+		{name: "category folder disabled", category: filepath.Join("..", "outside"), categoryFolder: false},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			basepath := filepath.Join(t.TempDir(), "nzb")
+			conf.Execute = Execute{Nzbsavepath: basepath, Category_folder: test.categoryFolder, Dontexecute: true}
+			args.Category = test.category
+			args.Title = "Example"
+			args.Password = ""
+
+			err := execute_push("test NZB")
+			if test.wantError {
+				if err == nil || !strings.Contains(err.Error(), "invalid category folder") {
+					t.Fatalf("execute_push() error = %v, want invalid category folder", err)
+				}
+				if _, err := os.Stat(basepath); !os.IsNotExist(err) {
+					t.Fatalf("save directory created for invalid category: %v", err)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			if test.categoryFolder {
+				basepath = filepath.Join(basepath, test.category)
+			}
+			data, err := os.ReadFile(filepath.Join(basepath, "Example.nzb"))
+			if err != nil || string(data) != "test NZB" {
+				t.Fatalf("saved NZB = %q, error = %v", data, err)
+			}
+		})
+	}
+}
+
 func TestExecutePushLogsPasswordFilenames(t *testing.T) {
 	for _, failWrite := range []bool{false, true} {
 		name := "saved file"
@@ -73,7 +120,7 @@ func TestExecutePushLogsPasswordFilenames(t *testing.T) {
 			stdout, debug := captureLogs(t, func() {
 				args.Title = "Example"
 				args.Password = "current-test-password"
-				err := execute_push("test NZB", "")
+				err := execute_push("test NZB")
 				if (err != nil) != failWrite {
 					t.Fatalf("execute_push() error = %v, want failure: %v", err, failWrite)
 				}

@@ -40,10 +40,12 @@ func sabnzbd_getCategories() (Categories, error) {
 }
 
 // function to push the nzb file to the queue
-func sabnzbd_push(nzb string, category string) error {
+func sabnzbd_push(nzb string) error {
 
 	fmt.Println()
 	Log.Info("Pushing the NZB file to SABnzbd...")
+
+	category := checkCategories("SABNZBD", conf.Sabnzbd.Category)
 
 	// supported compression types
 	compressionTypes := []string{
@@ -54,16 +56,6 @@ func sabnzbd_push(nzb string, category string) error {
 	type responseStruct struct {
 		Status  bool     `json:"status"`
 		Nzo_ids []string `json:"nzo_ids"`
-	}
-
-	// if category is provided as argument use category from arguments
-	if args.Category != "" {
-		category = args.Category
-	}
-
-	// if category is empty set to default category
-	if category == "" && conf.Sabnzbd.Category != "" {
-		category = conf.Sabnzbd.Category
 	}
 
 	// set addPaused option

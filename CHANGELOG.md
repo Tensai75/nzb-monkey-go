@@ -2,6 +2,7 @@
 
 #### latest
 
+- categorize: resolve categories per target and add a default categorization mode
 - darwin: updated build settings for macOS compatibility creating a proper App bundle (thanks @dailytrap and @Houtek)
 - general: several general improvements and fixes (thanks @luni)
 - searchengines: add support for authenticated NZBKing search

@@ -16,32 +16,37 @@ import (
 type Target struct {
 	name          string
 	getCategories func() (Categories, error)
-	push          func(string, string) error
+	push          func(string) error
 }
 
 // nzb file targets map
 type Targets map[string]Target
 
 // global nzb files targets map
-var targets = Targets{
-	"NZBGET": Target{
-		name:          "NZBGet",
-		getCategories: nzbget_getCategories,
-		push:          nzbget_push,
-	},
-	"SABNZBD": Target{
-		name:          "SABnzbd",
-		getCategories: sabnzbd_getCategories,
-		push:          sabnzbd_push,
-	},
-	"SYNOLOGYDLS": Target{
-		name: "Synology DownloadStation",
-		push: synologyds_push,
-	},
-	"EXECUTE": Target{
-		name: "Download folder",
-		push: execute_push,
-	},
+var targets Targets
+
+// initialize the targets map
+func init() {
+	targets = Targets{
+		"NZBGET": Target{
+			name:          "NZBGet",
+			getCategories: nzbget_getCategories,
+			push:          nzbget_push,
+		},
+		"SABNZBD": Target{
+			name:          "SABnzbd",
+			getCategories: sabnzbd_getCategories,
+			push:          sabnzbd_push,
+		},
+		"SYNOLOGYDLS": Target{
+			name: "Synology DownloadStation",
+			push: synologyds_push,
+		},
+		"EXECUTE": Target{
+			name: "Download folder",
+			push: execute_push,
+		},
+	}
 }
 
 func createMultipartBody(nzb string, filename string, compression string, compressionTypes []string) (*bytes.Buffer, string, error) {

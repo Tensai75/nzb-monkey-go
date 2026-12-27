@@ -18,10 +18,12 @@ import (
 )
 
 // function to save the nzb file
-func execute_push(nzb string, category string) error {
+func execute_push(nzb string) error {
 
 	fmt.Println()
 	Log.Info("Saving the NZB file ...")
+
+	category := checkCategories("EXECUTE", "")
 
 	var basepath string
 	var path string
@@ -34,6 +36,9 @@ func execute_push(nzb string, category string) error {
 	}
 
 	if conf.Execute.Category_folder && category != "" {
+		if !filepath.IsLocal(category) {
+			return fmt.Errorf("invalid category folder %q: path must be relative to the save directory", category)
+		}
 		path = filepath.Join(basepath, category)
 	} else {
 		path = basepath

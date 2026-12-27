@@ -8,7 +8,11 @@ func defaultConfig() string {
 # Target for handling nzb files - EXECUTE, SABNZBD, NZBGET or SYNOLOGYDLS
 # Multiple targets can be separated by commas, e.g. "EXECUTE,SABNZBD"
 target = "EXECUTE"
-# Let the monkey choose a category. Values are: off, auto, manual
+# Let the monkey choose a category. Values are: off, auto, manual, default
+# If set to "default", the program will use the category specified for each target.
+# If set to "manual", the user will be prompted to choose a category. Only works for targets that have categories (i.e., SABNZBD, NZBGET).
+# If set to "auto" the program will automatically choose a category based on the defined rules in section CATEGORIZER.
+# If set to "off", the program will not categorize NZBs.
 categorize = "off"
 # Seconds to wait befor ending/closing the window after success
 success_wait_time = 3
@@ -29,6 +33,7 @@ passtoclipboard = false
 # Either an absolute path or a path relative to the user's home directory
 nzbsavepath = "./Downloads/nzb"
 # Use category subfolders
+# Only used if "categorize" is set to "auto" in the GENERAL section
 category_folder = false
 # Don't execute default programm for .nzb
 dontexecute = true
@@ -56,7 +61,7 @@ basicauth_username = ""
 basicauth_password = ""
 # Basepath
 basepath = ""
-# Category
+# Default Category used if "categorize" is set to "default" in the GENERAL section
 category = ""
 # Add the nzb paused to the queue
 addpaused = false
@@ -78,7 +83,7 @@ user = ""
 pass = ""
 # Basepath
 basepath = ""
-# NZBGet Category
+# Default Category used if "categorize" is set to "default" in the GENERAL section
 category = ""
 # Add the nzb paused to the queue
 addpaused = false
@@ -110,7 +115,8 @@ max_missing_files = 1
 best_nzb = true
 
 [CATEGORIZER]
-# Place your category and you regex here
+# Only used if "categorize" is set to "auto" in the GENERAL section
+# The keys represent the category names and the values are the regex patterns to match NZB titles against
 # Please uncomment the following lines
 # series = "(s\d+e\d+|s\d+ complete)"
 # movies = "(x264|xvid|bluray|720p|1080p|untouched)"
