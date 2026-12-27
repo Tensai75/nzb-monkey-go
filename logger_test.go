@@ -133,3 +133,17 @@ func TestLoggerConcurrentInitAndClose(t *testing.T) {
 	}()
 	wg.Wait()
 }
+
+// initLogger must return its error instead of exiting: it runs while
+// ensureLogger holds loggerMu and exit() takes loggerMu again via logClose,
+// so exiting inside initLogger deadlocked the program (regression test)
+func TestInitLoggerReturnsError(t *testing.T) {
+	// a log path whose directory component is a file cannot be created
+	blocker := filepath.Join(t.TempDir(), "not-a-dir")
+	if err := os.WriteFile(blocker, nil, 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := initLogger(filepath.Join(blocker, "nzb-monkey-go.log")); err == nil {
+		t.Error("expected an error for an uncreatable log path")
+	}
+}
