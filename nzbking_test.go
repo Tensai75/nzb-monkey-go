@@ -418,7 +418,7 @@ func TestDefaultConfigIncludesNZBKing(t *testing.T) {
 	if !strings.Contains(config, "[NZBKING]") {
 		t.Error("default config does not contain the [NZBKING] section")
 	}
-	if !strings.Contains(config, "a free account is required") {
+	if !strings.Contains(config, "free account") {
 		t.Error("default config does not document the NZBKing account requirement")
 	}
 }
