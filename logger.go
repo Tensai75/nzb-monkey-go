@@ -115,24 +115,22 @@ func logEntry(logType string, logText string, vars ...interface{}) {
 
 }
 
-func initLogger(file string) {
-	var err error
+// initLogger returns its error instead of exiting itself: it runs while
+// ensureLogger holds loggerMu, and exit() calls logClose() which takes
+// loggerMu again - exiting here would deadlock the program
+func initLogger(file string) error {
 	// Make sure path to log file exists
 	if err := os.MkdirAll(filepath.Dir(file), 0700); err != nil {
-		color.Set(color.FgRed)
-		fmt.Printf("   ERROR: Fatal error while creating log file directory '%s': %s\n", filepath.Dir(file), err.Error())
-		color.Unset()
-		exit(1)
+		return fmt.Errorf("fatal error while creating log file directory '%s': %s", filepath.Dir(file), err.Error())
 	}
-	if loggerFile, err = os.OpenFile(file, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0600); err == nil {
-		logger = log.New(loggerFile, "", log.Ldate|log.Ltime)
-		logger.Printf("INFO: %s %s started", appName, appVersion)
-	} else {
-		color.Set(color.FgRed)
-		fmt.Printf("   ERROR: Fatal error while opening log file '%s': %s\n", file, err.Error())
-		color.Unset()
-		exit(1)
+	f, err := os.OpenFile(file, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0600)
+	if err != nil {
+		return fmt.Errorf("fatal error while opening log file '%s': %s", file, err.Error())
 	}
+	loggerFile = f
+	logger = log.New(loggerFile, "", log.Ldate|log.Ltime)
+	logger.Printf("INFO: %s %s started", appName, appVersion)
+	return nil
 }
 
 // ensureLogger initializes the log file on first use. The mutex makes the
@@ -140,9 +138,18 @@ func initLogger(file string) {
 // cannot both open the file (leaking one handle) or race on the variables.
 func ensureLogger() {
 	loggerMu.Lock()
-	defer loggerMu.Unlock()
+	var err error
 	if loggerFile == nil && !logClosed {
-		initLogger(logFile)
+		err = initLogger(logFile)
+	}
+	loggerMu.Unlock()
+	if err != nil {
+		// report and exit only after the unlock: exit() closes the log,
+		// which takes loggerMu again
+		color.Set(color.FgRed)
+		fmt.Printf("   ERROR: %s\n", err)
+		color.Unset()
+		exit(1)
 	}
 }
 
