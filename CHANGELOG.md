@@ -1,6 +1,6 @@
 ## Change log
 
-#### latest
+#### v0.4.0
 
 - categorize: resolve categories per target and add a default categorization mode
 - darwin: updated build settings for macOS compatibility creating a proper App bundle (thanks @dailytrap and @Houtek)
