@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"fmt"
 	"html"
 	"math"
@@ -50,12 +51,12 @@ func init() {
 	var err error
 	// set path variables
 	if appExec, err = os.Executable(); err != nil {
-		Log.Error("Unable to determin application path")
+		Log.Error("Unable to determine application path")
 		exit(1)
 	}
 	appPath = filepath.Dir(appExec)
 	if homePath, err = os.UserHomeDir(); err != nil {
-		Log.Error("Unable to determin home path")
+		Log.Error("Unable to determine home path")
 		exit(1)
 	}
 	tempPath = os.TempDir()
@@ -126,7 +127,7 @@ func main() {
 		fmt.Println()
 		Log.Info("Searching on %s ...", searchEngines[name].name)
 		if err := searchEngines[name].search(searchEngines[name], searchEngines[name].name); err != nil {
-			Log.Warn(err.Error())
+			Log.Warn("%s", err.Error())
 		}
 	}
 
@@ -160,7 +161,26 @@ func prettyByteSize(b int) string {
 	return fmt.Sprintf("%.1fYiB", bf)
 }
 
+// validateNzbFile checks a parsed NZB for values that are invalid or would
+// break the result math, so that only valid NZB files are processed
+func validateNzbFile(nzb *nzbparser.Nzb) error {
+	if nzb == nil || nzb.Files.Len() == 0 {
+		return errors.New("the NZB file contains no files")
+	}
+	if nzb.TotalSegments <= 0 {
+		return errors.New("the NZB file has an invalid total segment count")
+	}
+	if nzb.Bytes < 0 {
+		return errors.New("the NZB file has an invalid byte size")
+	}
+	return nil
+}
+
 func processResult(nzb *nzbparser.Nzb, name string) {
+	if err := validateNzbFile(nzb); err != nil {
+		Log.Warn("The NZB file is invalid and will be skipped: %s", err.Error())
+		return
+	}
 	result := Result{
 		SearchEngine:           name,
 		Nzb:                    nzb,
@@ -200,7 +220,6 @@ func processFoundNzb(nzb *Result) {
 	if !nzb.FilesComplete || !nzb.SegmentsComplete {
 		Log.Warn("NZB file is probably incomplete!")
 	}
-	var category = checkCategories()
 	nzb.Nzb.Comment = fmt.Sprintf("Downloaded from %s with %s %s", nzb.SearchEngine, appName, appVersion)
 	if nzb.Nzb.Meta == nil {
 		nzb.Nzb.Meta = make(map[string]string)
@@ -214,7 +233,7 @@ func processFoundNzb(nzb *Result) {
 	var hasError bool
 	if nzbfile, err = nzbparser.WriteString(nzb.Nzb); err == nil {
 		for _, target := range conf.General.Targets {
-			if err = targets[target].push(nzbfile, category); err != nil {
+			if err = targets[target].push(nzbfile); err != nil {
 				Log.Error(err.Error())
 				hasError = true
 			}

@@ -4,7 +4,9 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"net/http/httptest"
 	"net/url"
+	"strings"
 	"testing"
 )
 
@@ -30,7 +32,7 @@ func TestDoRequestReportsUnderlyingError(t *testing.T) {
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			client := &http.Client{Transport: failingTransport{err: test.err}}
-			_, err := doRequest(client, http.MethodPost, test.url, nil, "", nil)
+			_, _, err := doRequest(client, http.MethodPost, test.url, nil, "", nil)
 			if err == nil {
 				t.Fatal("expected request error")
 			}
@@ -38,5 +40,36 @@ func TestDoRequestReportsUnderlyingError(t *testing.T) {
 				t.Errorf("request error lost its cause: %v", err)
 			}
 		})
+	}
+}
+
+func TestHTTPHelpersReturnHeaders(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+		writer.Header().Set("X-Response", request.Method)
+		if request.URL.Path == "/failure" {
+			writer.WriteHeader(http.StatusBadRequest)
+			return
+		}
+		fmt.Fprint(writer, "response")
+	}))
+	defer server.Close()
+	if defaultClient.Jar == nil {
+		t.Fatal("default client has no cookie jar")
+	}
+	body, headers, err := loadURL(server.URL)
+	if err != nil || body != "response" || headers.Get("X-Response") != http.MethodGet {
+		t.Errorf("loadURL: body = %q, headers = %v, error = %v", body, headers, err)
+	}
+	bytesBody, headers, err := loadURLWithHeaders(server.URL, nil)
+	if err != nil || string(bytesBody) != "response" || headers.Get("X-Response") != http.MethodGet {
+		t.Errorf("loadURLWithHeaders: body = %q, headers = %v, error = %v", bytesBody, headers, err)
+	}
+	bytesBody, headers, err = postURLWithHeaders(server.URL, strings.NewReader("request"), "text/plain", nil)
+	if err != nil || string(bytesBody) != "response" || headers.Get("X-Response") != http.MethodPost {
+		t.Errorf("postURLWithHeaders: body = %q, headers = %v, error = %v", bytesBody, headers, err)
+	}
+	_, headers, err = loadURL(server.URL + "/failure")
+	if err == nil || headers.Get("X-Response") != http.MethodGet {
+		t.Errorf("failed request: headers = %v, error = %v", headers, err)
 	}
 }

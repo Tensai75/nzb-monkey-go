@@ -11,7 +11,17 @@ import (
 
 func checkForConfig() {
 
-	if _, err := os.Stat(confFile); errors.Is(err, os.ErrNotExist) {
+	stat, err := os.Stat(confFile)
+	if err != nil && !errors.Is(err, os.ErrNotExist) {
+		Log.Error("Unable to access configuration file '%s': %s", confFile, err.Error())
+		exit(1)
+	}
+	if err == nil && stat.IsDir() {
+		Log.Error("Configuration file '%s' is a directory", confFile)
+		exit(1)
+	}
+
+	if errors.Is(err, os.ErrNotExist) {
 
 		fmt.Println()
 		Log.Warn("Configuration file '%s' not found. Creating configuration file ...", confFile)
@@ -21,12 +31,14 @@ func checkForConfig() {
 			exit(1)
 		}
 		defaultConfig := []byte(defaultConfig())
-		if err := os.WriteFile(confFile, defaultConfig, 0644); err != nil {
+		if err := os.WriteFile(confFile, defaultConfig, 0600); err != nil {
 			Log.Error("Error creating configuration file: %s", err.Error())
 			exit(1)
 		} else {
 			Log.Succ("Configuration file '%s' successfully created. Please edit default values.", confFile)
-			open.Run(confFile)
+			if err := open.Run(confFile); err != nil {
+				Log.Warn("Unable to open configuration file: %s", err.Error())
+			}
 		}
 
 		fmt.Println()

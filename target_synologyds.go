@@ -30,7 +30,7 @@ type dsOptions struct {
 
 // target functions for Synology Diskstation
 // function to push the nzb file to the queue
-func synologyds_push(nzb string, category string) error {
+func synologyds_push(nzb string) error {
 
 	fmt.Println()
 	Log.Info("Pushing the NZB file to Synology DownloadStation...")

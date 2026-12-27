@@ -14,6 +14,8 @@ import (
 // search engine structure
 type SearchEngine struct {
 	name        string
+	signinPage  string
+	signinURL   string
 	searchURL   string
 	downloadURL string
 	regexString string
@@ -42,11 +44,13 @@ var searchEngines = SearchEngines{
 	},
 	"nzbking": SearchEngine{
 		name:        "NZBKing",
+		signinPage:  "https://nzbking.com/signin.html",
+		signinURL:   "https://nzbking.com/signin/",
 		searchURL:   "https://nzbking.com/?q=%s",
 		downloadURL: "https://nzbking.com/nzb:%s/",
 		regexString: `href="\/nzb:(.+?)\/"`,
 		groupNo:     1,
-		search:      htmlSearch,
+		search:      nzbkingSearch,
 		stringRegx: []RegexPattern{
 			{
 				pattern:     `((\.| |_)-(\.| |_)|\.|_)+`,
@@ -94,7 +98,7 @@ func htmlSearch(engine SearchEngine, name string) error {
 	var searchRegexp *regexp.Regexp
 	var match []string
 	searchString := engine.cleanSearchString(args.Header)
-	body, err = loadURL(fmt.Sprintf(engine.searchURL, url.QueryEscape(searchString)))
+	body, _, err = loadURL(fmt.Sprintf(engine.searchURL, url.QueryEscape(searchString)))
 	if err != nil {
 		return fmt.Errorf("error calling search URL: %s", err.Error())
 	}
@@ -109,7 +113,7 @@ func htmlSearch(engine SearchEngine, name string) error {
 	if len(match) < engine.groupNo+1 {
 		return fmt.Errorf("invalid regex group number")
 	}
-	body, err = loadURL(fmt.Sprintf(engine.downloadURL, match[engine.groupNo]))
+	body, _, err = loadURL(fmt.Sprintf(engine.downloadURL, match[engine.groupNo]))
 	if err != nil {
 		return fmt.Errorf("error calling download URL: %s", err.Error())
 	}
@@ -131,7 +135,7 @@ func jsonSearch(engine SearchEngine, name string) error {
 	var result interface{}
 	var value string
 	searchString := engine.cleanSearchString(args.Header)
-	body, err = loadURL(fmt.Sprintf(engine.searchURL, url.QueryEscape(searchString)))
+	body, _, err = loadURL(fmt.Sprintf(engine.searchURL, url.QueryEscape(searchString)))
 	if err != nil {
 		return fmt.Errorf("error calling search URL: %s", err.Error())
 	}
@@ -167,7 +171,7 @@ func jsonSearch(engine SearchEngine, name string) error {
 	default:
 		return fmt.Errorf("no results found")
 	}
-	body, err = loadURL(fmt.Sprintf(engine.downloadURL, value))
+	body, _, err = loadURL(fmt.Sprintf(engine.downloadURL, value))
 	if err != nil {
 		return fmt.Errorf("error calling download URL: %s", err.Error())
 	}

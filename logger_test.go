@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 )
 
@@ -93,4 +94,56 @@ func captureLogs(t *testing.T, write func()) (string, string) {
 		t.Fatal(err)
 	}
 	return stdout.String(), debug.String()
+}
+
+// closing the log concurrent with the first lazy initialization must not
+// race - before the fix both the variable publication and the double open
+// raced in this scenario
+func TestLoggerConcurrentInitAndClose(t *testing.T) {
+	originalArgs, originalLogger, originalLoggerFile, originalLogFile, originalClosed := args, logger, loggerFile, logFile, logClosed
+	t.Cleanup(func() {
+		loggerMu.Lock()
+		args = originalArgs
+		logger = originalLogger
+		loggerFile = originalLoggerFile
+		logFile = originalLogFile
+		logClosed = originalClosed
+		loggerMu.Unlock()
+	})
+
+	args.Debug = true
+	loggerMu.Lock()
+	loggerFile = nil
+	logClosed = false
+	loggerMu.Unlock()
+	logFile = filepath.Join(t.TempDir(), "race.log")
+
+	var wg sync.WaitGroup
+	for i := 0; i < 8; i++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			Log.Info("concurrent message")
+		}()
+	}
+	wg.Add(1)
+	go func() {
+		defer wg.Done()
+		logClose()
+	}()
+	wg.Wait()
+}
+
+// initLogger must return its error instead of exiting: it runs while
+// ensureLogger holds loggerMu and exit() takes loggerMu again via logClose,
+// so exiting inside initLogger deadlocked the program (regression test)
+func TestInitLoggerReturnsError(t *testing.T) {
+	// a log path whose directory component is a file cannot be created
+	blocker := filepath.Join(t.TempDir(), "not-a-dir")
+	if err := os.WriteFile(blocker, nil, 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := initLogger(filepath.Join(blocker, "nzb-monkey-go.log")); err == nil {
+		t.Error("expected an error for an uncreatable log path")
+	}
 }

@@ -44,24 +44,16 @@ func nzbget_getCategories() (Categories, error) {
 }
 
 // function to push the nzb file to the queue
-func nzbget_push(nzb string, category string) error {
+func nzbget_push(nzb string) error {
 
 	fmt.Println()
 	Log.Info("Pushing the NZB file to NZBGet...")
 
+	category := checkCategories("NZBGET", conf.Nzbget.Category)
+
 	// response structure
 	type responseStruct struct {
 		Result int `json:"result"`
-	}
-
-	// if category is empty set to default category
-	if category == "" && conf.Nzbget.Category != "" {
-		category = conf.Nzbget.Category
-	}
-
-	// if category is provided as argument use category from arguments
-	if args.Category != "" {
-		category = args.Category
 	}
 
 	// prepare body data

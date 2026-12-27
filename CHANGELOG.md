@@ -1,8 +1,12 @@
 ## Change log
 
-#### latest
+#### v0.4.0
 
-- directsearch: fix: better handling of overview timeouts and cancellation
+- categorize: resolve categories per target and add a default categorization mode
+- darwin: updated build settings for macOS compatibility creating a proper App bundle (thanks @dailytrap and @Houtek)
+- general: several general improvements and fixes (thanks @luni)
+- searchengines: add support for authenticated NZBKing search
+- directsearch: several improvements and fixes for better handling of overview timeouts and cancellation
 - general: update dependencies and Go version to 1.26.0
 
 #### v0.3.3

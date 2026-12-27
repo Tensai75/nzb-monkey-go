@@ -18,10 +18,12 @@ import (
 )
 
 // function to save the nzb file
-func execute_push(nzb string, category string) error {
+func execute_push(nzb string) error {
 
 	fmt.Println()
 	Log.Info("Saving the NZB file ...")
+
+	category := checkCategories("EXECUTE", "")
 
 	var basepath string
 	var path string
@@ -34,6 +36,9 @@ func execute_push(nzb string, category string) error {
 	}
 
 	if conf.Execute.Category_folder && category != "" {
+		if !filepath.IsLocal(category) {
+			return fmt.Errorf("invalid category folder %q: path must be relative to the save directory", category)
+		}
 		path = filepath.Join(basepath, category)
 	} else {
 		path = basepath
@@ -139,7 +144,7 @@ func writeFile(path string, fileName string, file string, compress bool, zipFile
 		}
 	} else {
 		path = filepath.Join(path, fileName+".nzb")
-		if err := os.WriteFile(path, []byte(file), os.ModePerm); err != nil {
+		if err := os.WriteFile(path, []byte(file), 0644); err != nil {
 			return "", err
 		}
 	}
@@ -163,7 +168,13 @@ func delete_files(files []fs.DirEntry, path string, level int) {
 					delete_files(files, filePath, level+1)
 				}
 			} else {
-				if info.Mode().IsRegular() && time.Since(info.ModTime()) > time.Hour*time.Duration(conf.Execute.CleanUpMaxAge*24) && filepath.Ext(file.Name()) == ".nzb" {
+				// zip files are only deleted when save_as_zip is active,
+				// otherwise they cannot come from this program and may
+				// be unrelated user files in the same folder
+				ext := filepath.Ext(file.Name())
+				isNzb := ext == ".nzb"
+				isZip := ext == ".zip" && conf.Execute.SaveAsZip
+				if info.Mode().IsRegular() && time.Since(info.ModTime()) > time.Hour*time.Duration(conf.Execute.CleanUpMaxAge*24) && (isNzb || isZip) {
 					Log.Info("Deleting file '%s'", filePath)
 					if err := os.Remove(filePath); err != nil {
 						Log.Warn("Error deleting file '%s' during cleanup: %v", filePath, err)

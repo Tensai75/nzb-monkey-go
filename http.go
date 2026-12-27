@@ -7,38 +7,47 @@ import (
 	"io"
 	"maps"
 	"net/http"
+	"net/http/cookiejar"
 	"net/url"
 	"reflect"
 	"strings"
 	"time"
+
+	"golang.org/x/net/publicsuffix"
 )
 
 const defaultTimeout = 30 * time.Second
 
 // defaultClient is used for all simple HTTP helpers with a 30s timeout.
-var defaultClient = &http.Client{Timeout: defaultTimeout}
+var defaultClient = func() *http.Client {
+	jar, err := cookiejar.New(&cookiejar.Options{PublicSuffixList: publicsuffix.List})
+	if err != nil {
+		panic(err)
+	}
+	return &http.Client{Timeout: defaultTimeout, Jar: jar}
+}()
 
 // loadURL performs a simple GET request and returns the response body as a string.
-func loadURL(rawURL string) (string, error) {
-	body, err := loadURLWithHeaders(rawURL, nil)
-	return string(body), err
+func loadURL(rawURL string) (string, http.Header, error) {
+	body, headers, err := loadURLWithHeaders(rawURL, nil)
+	return string(body), headers, err
 }
 
 // loadURLWithHeaders performs a GET request with optional headers.
-func loadURLWithHeaders(rawURL string, headers map[string]string) ([]byte, error) {
+func loadURLWithHeaders(rawURL string, headers map[string]string) ([]byte, http.Header, error) {
 	return doRequest(defaultClient, http.MethodGet, rawURL, nil, "", headers)
 }
 
 // postURLWithHeaders performs a POST request with a body, content type, and optional headers.
-func postURLWithHeaders(rawURL string, body io.Reader, contentType string, headers map[string]string) ([]byte, error) {
+func postURLWithHeaders(rawURL string, body io.Reader, contentType string, headers map[string]string) ([]byte, http.Header, error) {
 	return doRequest(defaultClient, http.MethodPost, rawURL, body, contentType, headers)
 }
 
 // doRequest is the core HTTP helper. It executes the request using the provided client.
-func doRequest(client *http.Client, method string, rawURL string, body io.Reader, contentType string, headers map[string]string) ([]byte, error) {
+func doRequest(client *http.Client, method string, rawURL string, body io.Reader, contentType string, headers map[string]string) ([]byte, http.Header, error) {
 	req, err := http.NewRequest(method, rawURL, body)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 
 	for key, value := range headers {
@@ -51,20 +60,20 @@ func doRequest(client *http.Client, method string, rawURL string, body io.Reader
 
 	resp, err := client.Do(req)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	defer resp.Body.Close()
 
 	responseBody, err := io.ReadAll(resp.Body)
 	if err != nil {
-		return nil, err
+		return nil, resp.Header, err
 	}
 
 	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("%s", resp.Status)
+		return nil, resp.Header, fmt.Errorf("%s", resp.Status)
 	}
 
-	return responseBody, nil
+	return responseBody, resp.Header, nil
 }
 
 // request builds and executes an HTTP request for a target, constructing the URL from the
@@ -122,5 +131,6 @@ func request(conf any, httpMethod string, path string, headers map[string]string
 	} else {
 		client.Timeout = defaultTimeout
 	}
-	return doRequest(client, httpMethod, u.String(), body, contentType, allHeaders)
+	responseBody, _, err := doRequest(client, httpMethod, u.String(), body, contentType, allHeaders)
+	return responseBody, err
 }
