@@ -142,6 +142,13 @@ subject_search_only = false
 # Use oldest result instead of newest result (default = false)
 oldest_result = false
 
+# Settings for the NZBKing search
+[NZBKING]
+# Your NZBKing user name
+username = ""
+# Your NZBKing password
+password = ""
+
 # Settings for the nzb direct search
 [DIRECTSEARCH]
 # Your usenet server host name

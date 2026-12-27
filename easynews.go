@@ -42,7 +42,7 @@ func easynewsSearch(engine SearchEngine, name string) error {
 	headers := map[string]string{
 		"Authorization": "Basic " + auth,
 	}
-	body, err := loadURLWithHeaders(searchURL, headers)
+	body, _, err := loadURLWithHeaders(searchURL, headers)
 	if err != nil {
 		return fmt.Errorf("error calling search URL: %s", err.Error())
 	}
@@ -55,7 +55,7 @@ func easynewsSearch(engine SearchEngine, name string) error {
 		return fmt.Errorf("error creating download form data: %s", err.Error())
 	}
 	downloadURL := engine.downloadURL
-	response, err := postURLWithHeaders(downloadURL, formData, contentType, headers)
+	response, _, err := postURLWithHeaders(downloadURL, formData, contentType, headers)
 	if err != nil {
 		return fmt.Errorf("error calling download URL: %s", err.Error())
 	}
