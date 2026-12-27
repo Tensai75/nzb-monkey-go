@@ -2,6 +2,7 @@
 
 Pull requests are welcome if they:
 
+- Are based on branch `development`
 - Fix an actual issue actually encountered during normal, correct use.
 - Enhance the program in a meaningful way.
 
