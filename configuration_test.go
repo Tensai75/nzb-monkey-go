@@ -33,10 +33,11 @@ func TestLoadConfig(t *testing.T) {
 		},
 		{
 			name:        "argument debug takes precedence",
-			config:      "[GENERAL]\ntarget = NZBGET\ndebug = false\n",
+			config:      "[GENERAL]\ntarget = NZBGET\ndebug = false\n[SEARCHENGINES]\nbinsearch = 1\n",
 			debugArg:    true,
 			wantDebug:   true,
 			wantTargets: []string{"NZBGET"},
+			wantEngines: []string{"binsearch"},
 		},
 	}
 
