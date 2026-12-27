@@ -2,10 +2,12 @@ package main
 
 import (
 	"fmt"
+	"io"
 	"log"
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 
 	"github.com/acarl005/stripansi"
 	"github.com/fatih/color"
@@ -22,8 +24,15 @@ type Logger struct {
 // global error logger variables
 var (
 	loggerFile *os.File
-	logger     *log.Logger
-	Log        = Logger{
+	// starts as a discard logger so writes before initialization or after
+	// close (e.g. from the signal handler during shutdown) never panic
+	logger = log.New(io.Discard, "", 0)
+	// loggerMu synchronizes initialization, close and the publication of the
+	// logger variables; without it a shutdown during the first log write
+	// races with the lazy initialization
+	loggerMu  sync.Mutex
+	logClosed bool
+	Log       = Logger{
 		Error: logError,
 		Warn:  logWarn,
 		Info:  logInfo,
@@ -56,9 +65,9 @@ func logDebug(logText string, vars ...interface{}) {
 func logEntry(logType string, logText string, vars ...interface{}) {
 	message := fmt.Sprintf(logText, vars...)
 
-	// init logger if nil
-	if args.Debug && loggerFile == nil {
-		initLogger(logFile)
+	// init logger once if debug is enabled
+	if args.Debug {
+		ensureLogger()
 	}
 
 	// log error
@@ -126,8 +135,22 @@ func initLogger(file string) {
 	}
 }
 
+// ensureLogger initializes the log file on first use. The mutex makes the
+// nil check and the initialization atomic, so two concurrent first writers
+// cannot both open the file (leaking one handle) or race on the variables.
+func ensureLogger() {
+	loggerMu.Lock()
+	defer loggerMu.Unlock()
+	if loggerFile == nil && !logClosed {
+		initLogger(logFile)
+	}
+}
+
 func logClose() {
 	// clean up
+	loggerMu.Lock()
+	defer loggerMu.Unlock()
+	logClosed = true
 	if loggerFile != nil {
 		loggerFile.Close()
 	}
