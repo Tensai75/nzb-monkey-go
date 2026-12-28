@@ -59,3 +59,25 @@ func TestParseNzblnkGroupSplitting(t *testing.T) {
 		}
 	}
 }
+
+func TestCheckGroupNames(t *testing.T) {
+	if err := checkGroupNames([]string{"alt.binaries.test", "a.b.misc", "de.alt.dateien+misc", "Alt.Binaries.Mixed-Case"}); err != nil {
+		t.Errorf("valid group names rejected: %v", err)
+	}
+	// a line break in g= would send the rest of the line as an NNTP command
+	// of its own over the logged-in connection
+	for _, raw := range []string{
+		"nzblnk:?t=x&h=abc&g=a.b.test%0D%0AQUIT",
+		"nzblnk:?t=x&h=abc&g=a.b.test%0APOST",
+		"nzblnk:?t=x&h=abc&g=a.b.test%00",
+		"nzblnk:?t=x&h=abc&g=a.b.test%0d%0ahelp",
+	} {
+		link, err := parseNzblnk(raw)
+		if err != nil {
+			t.Fatalf("parseNzblnk(%q): %v", raw, err)
+		}
+		if err := checkGroupNames(link.groups); err == nil {
+			t.Errorf("%q: group names %q accepted", raw, link.groups)
+		}
+	}
+}

@@ -72,6 +72,22 @@ func parseArguments() {
 
 }
 
+// groupNameRegex: what a newsgroup name holds. Anything else, above all a
+// line break, would reach the news server inside "GROUP <name>" and could add
+// commands of its own over the logged-in connection.
+var groupNameRegex = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._+&-]{0,200}$`)
+
+// checkGroupNames returns an error for the first name that is not a valid
+// group name.
+func checkGroupNames(groups []string) error {
+	for _, group := range groups {
+		if !groupNameRegex.MatchString(group) {
+			return fmt.Errorf("%q is not a valid group name", group)
+		}
+	}
+	return nil
+}
+
 func checkArguments() {
 
 	if args.Register {
@@ -159,6 +175,14 @@ func checkArguments() {
 		if strings.HasPrefix(group, "a.b.") {
 			args.Groups[i] = "alt.binaries." + strings.TrimPrefix(group, "a.b.")
 		}
+	}
+
+	// a group name is sent to the news server inside "GROUP <name>": refuse
+	// anything that is no group name, above all a line break, which would send
+	// the rest of the line as a command of its own
+	if err := checkGroupNames(args.Groups); err != nil {
+		Log.Error("Invalid group: %s", err.Error())
+		exit(1)
 	}
 
 	// unescape title
