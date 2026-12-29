@@ -154,8 +154,16 @@ func checkArguments() {
 		args.Title = args.Header
 	}
 
-	// replace a.b. prefix in groups
+	// validate group strings and replace a.b. prefix
+	validGroupRegex := regexp.MustCompile(`^[A-Za-z0-9_+-]+(\.[A-Za-z0-9_+-]+)*$`)
 	for i, group := range args.Groups {
+		// validate group string
+		if !validGroupRegex.MatchString(args.Groups[i]) {
+			writeUsage(argParser)
+			Log.Error(fmt.Sprintf("invalid group name: %q", args.Groups[i]))
+			exit(1)
+		}
+		// replace a.b. prefix with alt.binaries. if present
 		if strings.HasPrefix(group, "a.b.") {
 			args.Groups[i] = "alt.binaries." + strings.TrimPrefix(group, "a.b.")
 		}

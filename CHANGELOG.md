@@ -1,5 +1,11 @@
 ## Change log
 
+#### v0.4.1
+
+- build step: set `CGO_ENABLED=0` to avoid cgo to interfere with the build process
+- searchengines: fix for tildes in search strings resulting in no results for NZBKing and Easynews
+- directsearch: validate group names before sending them to the server
+
 #### v0.4.0
 
 - categorize: resolve categories per target and add a default categorization mode
