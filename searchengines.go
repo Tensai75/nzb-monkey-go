@@ -56,6 +56,10 @@ var searchEngines = SearchEngines{
 				pattern:     `((\.| |_)-(\.| |_)|\.|_)+`,
 				replacement: " ",
 			},
+			{
+				pattern:     `~+`,
+				replacement: "",
+			},
 		},
 	},
 	"binsearch": SearchEngine{
@@ -72,6 +76,12 @@ var searchEngines = SearchEngines{
 		searchURL:   "https://members.easynews.com/2.0/search/solr-search/?fly=2&YEAAAAAAAAAAAAH=NO&pby=1000&pno=1&sS=0&st=adv&safeO=0&sb=1",
 		downloadURL: "https://members.easynews.com/2.0/api/dl-nzb",
 		search:      easynewsSearch,
+		stringRegx: []RegexPattern{
+			{
+				pattern:     `~+`,
+				replacement: "",
+			},
+		},
 	},
 	"directsearch": SearchEngine{
 		name:   "NZB direct search",
