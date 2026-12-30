@@ -127,6 +127,8 @@ best_nzb = true
 use_date = true
 # The plus/minus date range to consider when searching by date (in days). 0 will only consider the exact date. (default = 0)
 date_range = 1
+# Prompt for multiple results if the indexer returns more than one result (default = false)
+prompt_for_multiple_results = true
 
 [SEARCHENGINES]
 # Set values between 0-9

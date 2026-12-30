@@ -41,9 +41,9 @@ var (
 	results                   = make([]Result, 0)
 	filesColor, segmentsColor func(a ...interface{}) string
 	red                       = color.New(color.FgRed).SprintFunc()
-	//yellow                    = color.New(color.FgYellow).SprintFunc()
-	green = color.New(color.FgGreen).SprintFunc()
-	blue  = color.New(color.FgCyan).SprintFunc()
+	yellow                    = color.New(color.FgYellow).SprintFunc()
+	green                     = color.New(color.FgGreen).SprintFunc()
+	blue                      = color.New(color.FgCyan).SprintFunc()
 )
 
 func init() {

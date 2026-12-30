@@ -7,7 +7,9 @@ import (
 	"fmt"
 	"mime/multipart"
 	"net/url"
+	"os"
 	"strings"
+	"time"
 
 	"github.com/Tensai75/nzbparser"
 )
@@ -18,17 +20,19 @@ type easynewsSearchResponse struct {
 
 type easynewsResult struct {
 	ID        string `json:"0"`
+	Date      string `json:"5"`
 	Poster    string `json:"7"`
 	FileName  string `json:"10"`
 	Extension string `json:"11"`
 	SetID     string `json:"19"`
 	Sig       string `json:"sig"`
+	Subject   string `json:"subject"`
 }
 
 func easynewsSearch(engine SearchEngine, name string) error {
 	searchString := engine.cleanSearchString(args.Header)
 	searchURL := engine.searchURL
-	if conf.Indexer.UseDate && engine.dateQuery != nil {
+	if conf.Indexer.UseDate && !args.Time.IsZero() && engine.dateQuery != nil {
 		searchURL += engine.dateQuery(args.Time)
 	}
 	dateOrder := "-"
@@ -49,11 +53,16 @@ func easynewsSearch(engine SearchEngine, name string) error {
 	if err != nil {
 		return fmt.Errorf("error calling search URL: %s", err.Error())
 	}
-	results, err := checkResponse(body)
+	groups, err := checkResponse(body)
 	if err != nil {
 		return fmt.Errorf("error checking search response: %s", err.Error())
 	}
-	formData, contentType, err := makeDownloadFormData(results)
+	candidates := easynewsCandidates(groups)
+	selected, err := selectSearchCandidate(candidates, inputReader, os.Stdout)
+	if err != nil || selected < 0 {
+		return err
+	}
+	formData, contentType, err := makeDownloadFormData(groups[selected])
 	if err != nil {
 		return fmt.Errorf("error creating download form data: %s", err.Error())
 	}
@@ -74,7 +83,26 @@ func easynewsSearch(engine SearchEngine, name string) error {
 	return nil
 }
 
-func checkResponse(response []byte) ([]easynewsResult, error) {
+func easynewsCandidates(groups [][]easynewsResult) []searchCandidate {
+	candidates := make([]searchCandidate, len(groups))
+	for index, group := range groups {
+		var subject string
+		for _, item := range group {
+			if strings.TrimSpace(item.Subject) != "" {
+				subject = item.Subject
+				break
+			}
+		}
+		date, err := time.Parse("01-02-2006 15:04:05", group[0].Date)
+		if err != nil {
+			date = time.Time{}
+		}
+		candidates[index] = searchCandidate{id: group[0].SetID, date: date, subject: subject}
+	}
+	return candidates
+}
+
+func checkResponse(response []byte) ([][]easynewsResult, error) {
 	var responseJSON easynewsSearchResponse
 
 	if err := json.Unmarshal(response, &responseJSON); err != nil {
@@ -87,20 +115,20 @@ func checkResponse(response []byte) ([]easynewsResult, error) {
 		return nil, fmt.Errorf("no results")
 	}
 
-	var firstGroupKey string
-	var groupedResults []easynewsResult
+	var groupedResults [][]easynewsResult
+	groupIndexes := make(map[string]int)
 
 	for _, item := range responseJSON.Data {
 		if item.SetID == "" {
 			continue
 		}
-		groupKey := item.SetID
-		if firstGroupKey == "" {
-			firstGroupKey = groupKey
+		index, ok := groupIndexes[item.SetID]
+		if !ok {
+			index = len(groupedResults)
+			groupIndexes[item.SetID] = index
+			groupedResults = append(groupedResults, nil)
 		}
-		if groupKey == firstGroupKey {
-			groupedResults = append(groupedResults, item)
-		}
+		groupedResults[index] = append(groupedResults[index], item)
 	}
 
 	if len(groupedResults) > 0 {

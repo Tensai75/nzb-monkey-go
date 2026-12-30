@@ -82,8 +82,9 @@ type CategorySettings struct {
 }
 
 type Indexer struct {
-	UseDate   bool `ini:"use_date"`
-	DateRange int  `ini:"date_range"`
+	UseDate                  bool `ini:"use_date"`
+	DateRange                int  `ini:"date_range"`
+	PromptForMultipleResults bool `ini:"prompt_for_multiple_results"`
 }
 
 type Easynews struct {
