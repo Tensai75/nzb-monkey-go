@@ -112,11 +112,11 @@ func main() {
 	if len(args.Groups) > 0 {
 		Log.Info("Groups:   %s", blue(strings.Join(args.Groups[:], ", ")))
 	}
-	if args.UnixDate > 0 {
+	if !args.Time.IsZero() {
 		if args.IsTimestamp {
-			Log.Info("Date:     %s", blue(time.Unix(args.UnixDate, 0).Format("02.01.2006 15:04:05 MST")))
+			Log.Info("Date:     %s", blue(args.Time.Format("02.01.2006 15:04:05 MST")))
 		} else {
-			Log.Info("Date:     %s", blue(time.Unix(args.UnixDate, 0).Format("02.01.2006")))
+			Log.Info("Date:     %s", blue(args.Time.Format("02.01.2006")))
 		}
 	}
 	if args.Category != "" {

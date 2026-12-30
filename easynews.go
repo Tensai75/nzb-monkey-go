@@ -28,6 +28,9 @@ type easynewsResult struct {
 func easynewsSearch(engine SearchEngine, name string) error {
 	searchString := engine.cleanSearchString(args.Header)
 	searchURL := engine.searchURL
+	if conf.Indexer.UseDate && engine.dateQuery != nil {
+		searchURL += engine.dateQuery(args.Time)
+	}
 	dateOrder := "-"
 	if conf.Easynews.OldestResult {
 		dateOrder = "%2B"

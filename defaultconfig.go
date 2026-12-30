@@ -121,6 +121,13 @@ best_nzb = true
 # series = "(s\d+e\d+|s\d+ complete)"
 # movies = "(x264|xvid|bluray|720p|1080p|untouched)"
 
+[INDEXER]
+# Use date for searching if supported by the indexer (default = false)
+# This will also skip NZBIndex & Binsearch if the date is beyond the retention period of these indexers (400 days)
+use_date = true
+# The plus/minus date range to consider when searching by date (in days). 0 will only consider the exact date. (default = 0)
+date_range = 1
+
 [SEARCHENGINES]
 # Set values between 0-9
 # 0 = disabled; 1-9 = enabled; 1-9 are also the order in which the search engines are used

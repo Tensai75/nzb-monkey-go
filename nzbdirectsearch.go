@@ -47,7 +47,7 @@ func nzbdirectsearch(engine SearchEngine, name string) error {
 	if len(args.Groups) == 0 {
 		return errors.New("no group provided - the direct search needs the 'g' parameter(s) of the NZBLNK to locate the post")
 	}
-	if args.UnixDate == 0 {
+	if args.Time.IsZero() {
 		return errors.New("no date provided - the direct search needs the 'd' parameter of the NZBLNK to locate the post")
 	}
 	if conf.Directsearch.Connections <= 0 {
@@ -88,7 +88,7 @@ func nzbdirectsearch(engine SearchEngine, name string) error {
 	}
 
 	// set start date and calculate forward and backward scan durations
-	startDate = time.Unix(args.UnixDate, 0)
+	startDate = args.Time
 	forwardHours = time.Duration(conf.Directsearch.ForwardHours) * time.Hour
 	backwardHours = time.Duration(conf.Directsearch.Hours) * time.Hour
 	if !args.IsTimestamp {

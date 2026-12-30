@@ -16,18 +16,18 @@ import (
 
 // arguments structure
 type Args struct {
-	Nzblnk      string   `arg:"positional" help:"a qualified NZBLNK URI (nzblnk://?h=...)"`
-	Header      string   `arg:"-s,--subject" help:"the header/subject to search for"`
-	Title       string   `arg:"-t,--title" help:"the title/tag for the NZB file"`
-	Password    string   `arg:"-p,--password" help:"the password to extract the download"`
-	Groups      []string `arg:"-g,--group" help:"the group(s) to search in (several groups seperated with space)"`
-	Date        string   `arg:"-d,--date" help:"the date the upload was posted to Usenet (either in the format DD.MM.YYYY or as a Unix timestamp)"`
-	Category    string   `arg:"-c,--category" help:"the category to use for the target (if supportet by the target)"`
-	UnixDate    int64    `arg:"-"` // will hold the parsed Unix timestamp
-	IsTimestamp bool     `arg:"-"` // will indicate if exact timestamp was passed as date
-	Config      string   `arg:"--config" help:"path to the config file"`
-	Debug       bool     `arg:"--debug" help:"logs output to log file"`
-	Register    bool     `arg:"--register" help:"register the NZBLNK protocol"`
+	Nzblnk      string    `arg:"positional" help:"a qualified NZBLNK URI (nzblnk://?h=...)"`
+	Header      string    `arg:"-s,--subject" help:"the header/subject to search for"`
+	Title       string    `arg:"-t,--title" help:"the title/tag for the NZB file"`
+	Password    string    `arg:"-p,--password" help:"the password to extract the download"`
+	Groups      []string  `arg:"-g,--group" help:"the group(s) to search in (several groups seperated with space)"`
+	Date        string    `arg:"-d,--date" help:"the date the upload was posted to Usenet (either in the format DD.MM.YYYY or as a Unix timestamp)"`
+	Category    string    `arg:"-c,--category" help:"the category to use for the target (if supportet by the target)"`
+	Time        time.Time `arg:"-"` // will hold the parsed date as time.Time
+	IsTimestamp bool      `arg:"-"` // will indicate if exact timestamp was passed as date
+	Config      string    `arg:"--config" help:"path to the config file"`
+	Debug       bool      `arg:"--debug" help:"logs output to log file"`
+	Register    bool      `arg:"--register" help:"register the NZBLNK protocol"`
 }
 
 // version information
@@ -130,15 +130,19 @@ func checkArguments() {
 		if match := dateRegexDate.FindStringIndex(args.Date); match != nil {
 			var date time.Time
 			if date, parseError = time.ParseInLocation("02.01.2006", args.Date, time.UTC); parseError == nil {
-				args.UnixDate = date.Unix()
+				args.Time = date
 			}
 		} else if match := dateRegexTimestamp.FindStringIndex(args.Date); match != nil {
-			args.UnixDate, parseError = strconv.ParseInt(args.Date, 10, 64)
-			args.IsTimestamp = true
+			var timestamp int64
+			timestamp, parseError = strconv.ParseInt(args.Date, 10, 64)
+			if parseError == nil {
+				args.Time = time.Unix(timestamp, 0)
+				args.IsTimestamp = true
+			}
 		} else {
 			parseError = fmt.Errorf("ERROR")
 		}
-		if parseError != nil || args.UnixDate == 0 {
+		if parseError != nil || args.Time.IsZero() {
 			if isNzblnk {
 				Log.Warn("Invalid NZBLNK URI: invalid input for parameter 'd'")
 			} else {

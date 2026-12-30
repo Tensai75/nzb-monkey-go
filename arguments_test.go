@@ -19,9 +19,9 @@ func TestCheckArgumentsDateUsesUTCStartOfDay(t *testing.T) {
 		args.Args = input
 		checkArguments()
 
-		want := time.Date(2024, time.March, 10, 0, 0, 0, 0, time.UTC).Unix()
-		if args.UnixDate != want {
-			t.Errorf("UnixDate = %d, want UTC start of day %d", args.UnixDate, want)
+		want := time.Date(2024, time.March, 10, 0, 0, 0, 0, time.UTC)
+		if args.Time != want {
+			t.Errorf("Time = %v, want UTC start of day %v", args.Time, want)
 		}
 	}
 }
