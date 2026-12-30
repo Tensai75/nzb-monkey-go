@@ -129,7 +129,7 @@ func checkArguments() {
 		var parseError error
 		if match := dateRegexDate.FindStringIndex(args.Date); match != nil {
 			var date time.Time
-			if date, parseError = time.ParseInLocation("02.01.2006", args.Date, time.Local); parseError == nil {
+			if date, parseError = time.ParseInLocation("02.01.2006", args.Date, time.UTC); parseError == nil {
 				args.UnixDate = date.Unix()
 			}
 		} else if match := dateRegexTimestamp.FindStringIndex(args.Date); match != nil {

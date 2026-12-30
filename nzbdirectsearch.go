@@ -11,17 +11,18 @@ import (
 	"time"
 
 	"github.com/Tensai75/fslock"
-	"github.com/Tensai75/nntpDirectSearch"
+	"github.com/Tensai75/nntpFastDirectSearch"
 	"github.com/Tensai75/nzbparser"
 	progressbar "github.com/schollz/progressbar/v3"
 )
 
-var directSearch *nntpDirectSearch.DirectSearch
-var startDate int64
-var endDate int64
+var directSearch *nntpFastDirectSearch.DirectSearch
+var startDate time.Time
+var forwardHours time.Duration
+var backwardHours time.Duration
 
 var FormatNumberWithApostrophe = func(n uint) string {
-	return nntpDirectSearch.FormatNumberWithApostrophe(n)
+	return nntpFastDirectSearch.FormatNumberWithApostrophe(n)
 }
 
 func nzbdirectsearch(engine SearchEngine, name string) error {
@@ -67,18 +68,31 @@ func nzbdirectsearch(engine SearchEngine, name string) error {
 	if conf.Directsearch.OverviewRetries <= 0 {
 		conf.Directsearch.OverviewRetries = 3
 	}
-	if conf.Directsearch.BoundariesScannerStep <= 0 {
-		conf.Directsearch.BoundariesScannerStep = 500
+	if conf.Directsearch.StartMessageScannerStep <= 0 {
+		conf.Directsearch.StartMessageScannerStep = 500
 	}
-	if conf.Directsearch.BoundariesScannerTolerance <= 0 {
-		conf.Directsearch.BoundariesScannerTolerance = 30
+	if conf.Directsearch.StartMessageScannerTolerance <= 0 {
+		conf.Directsearch.StartMessageScannerTolerance = 30
+	}
+	if conf.Directsearch.SpeedMeasurementLines <= 0 {
+		conf.Directsearch.SpeedMeasurementLines = 200
+	}
+	if conf.Directsearch.SlowConnectionThreshold <= 0 {
+		conf.Directsearch.SlowConnectionThreshold = 0.5
+	}
+	if conf.Directsearch.NzbCompletionCheckInterval <= 0 {
+		conf.Directsearch.NzbCompletionCheckInterval = 1000
+	}
+	if conf.Directsearch.LinesChannelSize <= 0 {
+		conf.Directsearch.LinesChannelSize = 100 // default value for LinesChannelSize
 	}
 
-	// set start and end date for search
-	startDate = args.UnixDate - int64(conf.Directsearch.Hours*60*60)
-	endDate = args.UnixDate + int64(60*60*conf.Directsearch.ForwardHours)
+	// set start date and calculate forward and backward scan durations
+	startDate = time.Unix(args.UnixDate, 0)
+	forwardHours = time.Duration(conf.Directsearch.ForwardHours) * time.Hour
+	backwardHours = time.Duration(conf.Directsearch.Hours) * time.Hour
 	if !args.IsTimestamp {
-		endDate += 60 * 60 * 24
+		forwardHours += 24 * time.Hour
 	}
 
 	// acquire lock if configured to allow only one instance of the direct search
@@ -101,17 +115,23 @@ func nzbdirectsearch(engine SearchEngine, name string) error {
 	directSearchCtx, directSearchCtxCancel := context.WithCancel(context.Background())
 	defer directSearchCtxCancel()
 	var err error
-	directSearch, err = nntpDirectSearch.New(pool, directSearchCtx)
+	directSearch, err = nntpFastDirectSearch.New(pool, directSearchCtx)
 	if err != nil {
 		return err
 	}
-	directSearchConfig := nntpDirectSearch.DirectSearchConfig{
+	directSearchConfig := nntpFastDirectSearch.DirectSearchConfig{
 		Connections:                uint(conf.Directsearch.Connections),
-		Step:                       uint(conf.Directsearch.Step),
+		MessageScannerStep:         uint(conf.Directsearch.Step),
 		OverviewRetries:            uint(conf.Directsearch.OverviewRetries),
 		OverviewTimeout:            uint(conf.Directsearch.OverviewTimeout),
-		BoundariesScannerStep:      uint(conf.Directsearch.BoundariesScannerStep),
-		BoundariesScannerTolerance: uint(conf.Directsearch.BoundariesScannerTolerance),
+		StartMessageScannerStep:    uint(conf.Directsearch.StartMessageScannerStep),
+		StartMessageDateTolerance:  time.Duration(conf.Directsearch.StartMessageScannerTolerance) * time.Minute,
+		MaxBackwardScanTime:        backwardHours,
+		MaxForwardScanTime:         forwardHours,
+		SpeedMeasurementLines:      uint(conf.Directsearch.SpeedMeasurementLines),
+		SlowConnectionThreshold:    conf.Directsearch.SlowConnectionThreshold,
+		NzbCompletionCheckInterval: time.Duration(conf.Directsearch.NzbCompletionCheckInterval) * time.Millisecond,
+		LinesChannelSize:           uint(conf.Directsearch.LinesChannelSize),
 	}
 	err = directSearch.SetConfig(directSearchConfig)
 	if err != nil {
@@ -128,7 +148,7 @@ func nzbdirectsearch(engine SearchEngine, name string) error {
 				if !ok {
 					return
 				}
-				Log.Debug("NNTPDirectSearch: %s", debugLog)
+				Log.Debug("nntpFastDirectSearch: %s", debugLog)
 			}
 		}
 	}()
@@ -172,20 +192,17 @@ func searchInGroup(group string) ([]*nzbparser.Nzb, error) {
 		return nil, fmt.Errorf("failed to switch to group '%s': %v", group, err)
 	}
 
-	// scan for first and last message
-	Log.Info("Scanning for first and last message from %s to %s", time.Unix(startDate, 0).Format("02.01.2006 15:04:05 MST"), time.Unix(endDate, 0).Format("02.01.2006 15:04:05 MST"))
-	boundaries, err := scanForBoundaries()
+	// scan for start message
+	Log.Info("Scanning for start message")
+	startMessage, err := scanForStartMessage()
 	if err != nil {
-		return nil, fmt.Errorf("failed to scan for first and last message: %v", err)
+		return nil, fmt.Errorf("failed to scan for start message: %v", err)
 	}
-	Log.Info("First message ID set to: %s - Average date: %s", FormatNumberWithApostrophe(boundaries.FirstMessage.MessageID), boundaries.FirstMessage.Date.Local().Format("02.01.2006 15:04 MST"))
-	Log.Info("Last message ID set to:  %s - Average date: %s", FormatNumberWithApostrophe(boundaries.LastMessage.MessageID), boundaries.LastMessage.Date.Local().Format("02.01.2006 15:04 MST"))
+	Log.Info("Start message ID set to: %s - Date: %s", FormatNumberWithApostrophe(startMessage.MessageID), startMessage.Date.Local().Format("02.01.2006 15:04 MST"))
 
 	// start peak rate measurement
 	Log.Debug("Starting peak rate measurement.")
 	ticker := time.NewTicker(1000 * time.Millisecond)
-	totalSearchRange := boundaries.LastMessage.MessageID - boundaries.FirstMessage.MessageID + 1
-	Log.Debug("Total search range: %s messages", FormatNumberWithApostrophe(totalSearchRange))
 	peakMessagesPerSecond := uint64(0)
 	peakBytesPerSecond := uint64(0)
 	peakRatesCtx, stopPeakRates := context.WithCancel(context.Background())
@@ -200,9 +217,9 @@ func searchInGroup(group string) ([]*nzbparser.Nzb, error) {
 	})
 
 	// scan messages for header
-	Log.Info("Scanning messages %v to %v (%v messages in total)", FormatNumberWithApostrophe(boundaries.FirstMessage.MessageID), FormatNumberWithApostrophe(boundaries.LastMessage.MessageID), FormatNumberWithApostrophe(totalSearchRange))
+	Log.Info("Scanning messages")
 	startTime := time.Now()
-	nzbFiles, err := scanForHeader(boundaries)
+	nzbFiles, err := scanForHeader(startMessage)
 	if err != nil {
 		stopPeakRateMeasurement()
 		return nil, fmt.Errorf("failed to scan messages: %v", err)
@@ -248,9 +265,9 @@ func searchInGroup(group string) ([]*nzbparser.Nzb, error) {
 	return nzbFiles, nil
 }
 
-func scanForBoundaries() (nntpDirectSearch.BoundariesScannerResult, error) {
+func scanForStartMessage() (nntpFastDirectSearch.StartMessageScannerResult, error) {
 
-	maxIterations := directSearch.MaxBoundariesScannerIterations
+	maxIterations := directSearch.MaxStartMessageScannerIterations
 
 	// setup progress bar
 	bar := progressbar.NewOptions(int(maxIterations),
@@ -264,25 +281,19 @@ func scanForBoundaries() (nntpDirectSearch.BoundariesScannerResult, error) {
 		bar.Add(1)
 	}
 
-	// scan for boundaries
-	boundaries, err := directSearch.BoundariesScanner(time.Unix(startDate, 0), time.Unix(endDate, 0), iterationFunc)
+	// scan for start message
+	startMessage, err := directSearch.StartMessageScanner(startDate, iterationFunc)
 	bar.Finish()
 	fmt.Println()
 	if err != nil {
-		return boundaries, err
+		return startMessage, err
 	}
-	if boundaries.LastMessage.MessageID < boundaries.FirstMessage.MessageID {
-		return boundaries, fmt.Errorf("invalid message range: first message ID %d is greater than last message ID %d", boundaries.FirstMessage.MessageID, boundaries.LastMessage.MessageID)
-	}
-
-	return boundaries, nil
+	return startMessage, nil
 }
 
-func scanForHeader(boundaries nntpDirectSearch.BoundariesScannerResult) ([]*nzbparser.Nzb, error) {
+func scanForHeader(startMessage nntpFastDirectSearch.StartMessageScannerResult) ([]*nzbparser.Nzb, error) {
 
-	firstMessageID := boundaries.FirstMessage.MessageID
-	lastMessageID := boundaries.LastMessage.MessageID
-	maxIterations := int(lastMessageID - firstMessageID + 1)
+	maxIterations := int(directSearch.EstimatedMaxMessagesToScan.Load())
 
 	// setup progress bar
 	progressbarOptions := []progressbar.Option{
@@ -298,18 +309,19 @@ func scanForHeader(boundaries nntpDirectSearch.BoundariesScannerResult) ([]*nzbp
 	bar := progressbar.NewOptions(maxIterations, progressbarOptions...)
 	iterationFunc := func() {
 		bar.Add(1)
+		bar.ChangeMax(int(directSearch.EstimatedMaxMessagesToScan.Load()))
 	}
 
 	// scan for header
-	nzbFiles, err := directSearch.MessageScanner(args.Header, firstMessageID, lastMessageID, iterationFunc)
+	nzbFiles, err := directSearch.MessageScanner(args.Header, startMessage, iterationFunc)
 	bar.ChangeMax64(int64(directSearch.GetLinesRead()))
 	bar.Finish()
 	fmt.Println()
 	if err != nil {
-		return nzbFiles, err
+		return []*nzbparser.Nzb{nzbFiles}, err
 	}
 
-	return nzbFiles, nil
+	return []*nzbparser.Nzb{nzbFiles}, nil
 }
 
 func measurePeakRates(ctx context.Context, ticker *time.Ticker, peakMessagesPerSecond *uint64, peakBytesPerSecond *uint64) {

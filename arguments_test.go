@@ -1,6 +1,30 @@
 package main
 
-import "testing"
+import (
+	"testing"
+	"time"
+)
+
+func TestCheckArgumentsDateUsesUTCStartOfDay(t *testing.T) {
+	previousArgs := args
+	t.Cleanup(func() { args = previousArgs })
+	previousLocal := time.Local
+	t.Cleanup(func() { time.Local = previousLocal })
+	time.Local = time.FixedZone("test", -8*60*60)
+
+	for _, input := range []Args{
+		{Header: "test", Date: "10.03.2024"},
+		{Nzblnk: "nzblnk://?h=test&d=10.03.2024"},
+	} {
+		args.Args = input
+		checkArguments()
+
+		want := time.Date(2024, time.March, 10, 0, 0, 0, 0, time.UTC).Unix()
+		if args.UnixDate != want {
+			t.Errorf("UnixDate = %d, want UTC start of day %d", args.UnixDate, want)
+		}
+	}
+}
 
 func TestParseNzblnk(t *testing.T) {
 	link, err := parseNzblnk("nzblnk://?t=some+title&h=some+header&p=secret&g=a.b.test&g=alt.binaries.misc&d=1700000000")
