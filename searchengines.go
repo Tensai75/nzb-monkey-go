@@ -91,7 +91,7 @@ var searchEngines = SearchEngines{
 				replacement: " ",
 			},
 			{
-				pattern:     `~+`,
+				pattern:     `[~<>]+`,
 				replacement: "",
 			},
 		},
