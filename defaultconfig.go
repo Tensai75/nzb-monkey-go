@@ -53,7 +53,7 @@ port = 8080
 ssl = false
 # skip SSL security checks (e.g. for self signed certificates)
 skip_check = false
-# NZB Key
+# NZB Key. If GENERAL -> categorize is set to "manual", this must be the API key.
 nzbkey = ""
 # Basic Auth Username
 basicauth_username = ""
