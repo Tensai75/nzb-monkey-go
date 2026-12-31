@@ -4,8 +4,8 @@ go 1.26.0
 
 require (
 	github.com/Tensai75/fslock v0.0.0-20160525022230-4d5c94c67b4b
-	github.com/Tensai75/nntpDirectSearch v0.2.3
-	github.com/Tensai75/nntpPool v0.1.4
+	github.com/Tensai75/nntpFastDirectSearch v0.1.1
+	github.com/Tensai75/nntpPool v0.1.5
 	github.com/Tensai75/nzbparser v0.1.0
 	github.com/acarl005/stripansi v0.0.0-20180116102854-5a71ef0e047d
 	github.com/alexflint/go-arg v1.6.1
@@ -22,7 +22,7 @@ require (
 )
 
 require (
-	github.com/Tensai75/nntp v0.1.6 // indirect
+	github.com/Tensai75/nntp v0.1.7 // indirect
 	github.com/Tensai75/subjectparser v0.1.1 // indirect
 	github.com/alexflint/go-scalar v1.2.0 // indirect
 	github.com/juju/fslock v0.0.0-20160525022230-4d5c94c67b4b // indirect

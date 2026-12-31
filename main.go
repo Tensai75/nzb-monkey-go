@@ -41,9 +41,9 @@ var (
 	results                   = make([]Result, 0)
 	filesColor, segmentsColor func(a ...interface{}) string
 	red                       = color.New(color.FgRed).SprintFunc()
-	//yellow                    = color.New(color.FgYellow).SprintFunc()
-	green = color.New(color.FgGreen).SprintFunc()
-	blue  = color.New(color.FgCyan).SprintFunc()
+	yellow                    = color.New(color.FgYellow).SprintFunc()
+	green                     = color.New(color.FgGreen).SprintFunc()
+	blue                      = color.New(color.FgCyan).SprintFunc()
 )
 
 func init() {
@@ -112,11 +112,11 @@ func main() {
 	if len(args.Groups) > 0 {
 		Log.Info("Groups:   %s", blue(strings.Join(args.Groups[:], ", ")))
 	}
-	if args.UnixDate > 0 {
+	if !args.Time.IsZero() {
 		if args.IsTimestamp {
-			Log.Info("Date:     %s", blue(time.Unix(args.UnixDate, 0).Format("02.01.2006 15:04:05 MST")))
+			Log.Info("Date:     %s", blue(args.Time.Format("02.01.2006 15:04:05 MST")))
 		} else {
-			Log.Info("Date:     %s", blue(time.Unix(args.UnixDate, 0).Format("02.01.2006")))
+			Log.Info("Date:     %s", blue(args.Time.Format("02.01.2006")))
 		}
 	}
 	if args.Category != "" {

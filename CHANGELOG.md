@@ -1,12 +1,18 @@
 ## Change log
 
+### v0.5.0
+
+- directsearch: switched to nntpFastDirectSearch which significantly improves the performance
+- indexers: added options to use the date if provided for searching if supported by the indexer. This will also skip NZBIndex & Binsearch if the date is beyond the retention period of these indexers (400 days)
+- indexers: added a option to prompt for multiple results if a indexer returns more than one result
+
 #### v0.4.1
 
 - build step: set `CGO_ENABLED=0` to avoid cgo to interfere with the build process
 - searchengines: fix for tildes in search strings resulting in no results for NZBKing and Easynews
 - directsearch: validate group names before sending them to the server
 
-#### v0.4.0
+### v0.4.0
 
 - categorize: resolve categories per target and add a default categorization mode
 - darwin: updated build settings for macOS compatibility creating a proper App bundle (thanks @dailytrap and @Houtek)
@@ -33,8 +39,6 @@
 - fix: minor fixes
 
 ### v0.3.0
-
-#### New features
 
 - directsearch logic moved to a separate package for better modularity and maintainability with the following changes:
   - switch to parallel boundary scan for improved performance in finding first and last message numbers
@@ -191,7 +195,7 @@
 
 - Fix: ignore case if checking for categories (THX @shyper)
 
-#### v0.1.0
+### v0.1.0
 
 - New flag '--register' to force registering the NZBLNK
 
