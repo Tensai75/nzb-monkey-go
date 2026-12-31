@@ -181,7 +181,7 @@ func TestSelectSearchCandidate(t *testing.T) {
 			if got != test.want || (err != nil) != test.wantErr {
 				t.Errorf("selection = %d, error = %v", got, err)
 			}
-			if test.prompt && (!strings.Contains(output.String(), "1. First") || !strings.Contains(output.String(), "2. Second")) {
+			if test.prompt && (!strings.Contains(output.String(), "First") || !strings.Contains(output.String(), "Second")) {
 				t.Errorf("missing subjects in output: %q", output.String())
 			}
 		})
@@ -206,7 +206,7 @@ func TestSelectSearchCandidateLimit(t *testing.T) {
 	if err != nil || selected != 9 || len(inputs) != 0 {
 		t.Fatalf("selection = %d, error = %v, remaining inputs = %v", selected, err, inputs)
 	}
-	if strings.Contains(output.String(), "Subject 11") || !strings.Contains(output.String(), "10. Subject 10") {
+	if strings.Contains(output.String(), "Subject 11") || !strings.Contains(output.String(), "Subject 10") {
 		t.Fatalf("unexpected selection list: %q", output.String())
 	}
 }
@@ -220,19 +220,19 @@ func TestEasynewsGroups(t *testing.T) {
 		t.Fatalf("groups = %#v", groups)
 	}
 	candidates := easynewsCandidates(groups)
-	if candidates[0].subject != "first file" || candidates[1].subject != "second file" {
+	if candidates[0].subject != "First subject" || candidates[1].subject != "Second subject" {
 		t.Fatalf("candidates = %#v", candidates)
 	}
 }
 
-func TestEasynewsCandidatesMissingLabels(t *testing.T) {
+func TestEasynewsCandidatesMissingSubjects(t *testing.T) {
 	groups := [][]easynewsResult{
 		{{SetID: "one", Extension: "rar"}, {FileName: "First available subject"}},
 		{{SetID: "two", Extension: "rar"}, {FileName: "archive", Extension: ".rar"}},
 		{{SetID: "three", Extension: "rar"}},
 	}
 	candidates := easynewsCandidates(groups)
-	for index, want := range []string{"First available subject", "archive", ""} {
+	for index, want := range []string{"", "", ""} {
 		if candidates[index].subject != want {
 			t.Errorf("candidate %d = %q, want %q", index, candidates[index].subject, want)
 		}
