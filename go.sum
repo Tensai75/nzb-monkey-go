@@ -2,8 +2,8 @@ github.com/Tensai75/fslock v0.0.0-20160525022230-4d5c94c67b4b h1:cIyQFFzZ0gEGYfY
 github.com/Tensai75/fslock v0.0.0-20160525022230-4d5c94c67b4b/go.mod h1:QkUQCVuqU6M58UvdHqOgRIWgpk/rboMXF1R4LeqowB8=
 github.com/Tensai75/nntp v0.1.7 h1:1OK2DLEu9afVcctCV5XlyHGtwgv+ee5Cat1voFGLQl0=
 github.com/Tensai75/nntp v0.1.7/go.mod h1:tey0EOBjZngjCOTo8/WfMbDnzvYyyLbRtOLwvv36rG0=
-github.com/Tensai75/nntpFastDirectSearch v0.1.0 h1:vPfuZph5RWZwNRPplRLNdr26/BJi5rAcRNbmsH5THEI=
-github.com/Tensai75/nntpFastDirectSearch v0.1.0/go.mod h1:V0jvXVm/9+QH+7kQM+bJtrQDfQbBxo7FP8H2+UPtzNI=
+github.com/Tensai75/nntpFastDirectSearch v0.1.1 h1:Mlg39+IVdl0EJ6Voh6fgecCSTVtMrLRNix8t1lTlloo=
+github.com/Tensai75/nntpFastDirectSearch v0.1.1/go.mod h1:V0jvXVm/9+QH+7kQM+bJtrQDfQbBxo7FP8H2+UPtzNI=
 github.com/Tensai75/nntpPool v0.1.5 h1:UEcNTlK8+POKY+vPEPYwOA/nKGPe2A/opxSojBNxvp8=
 github.com/Tensai75/nntpPool v0.1.5/go.mod h1:t91t4e+2u7FhlfW7oRgoIWnVh7oxgQHJWcOWJNMNU8U=
 github.com/Tensai75/nzbparser v0.1.0 h1:6RppAuWFahqu/kKjWO5Br0xuEYcxGz+XBTxYc+qvPo4=

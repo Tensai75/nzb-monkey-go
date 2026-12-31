@@ -119,6 +119,7 @@ type DirectSearch struct {
 	OneInstanceOnly              bool    `ini:"one_instance_only"`
 	StartMessageScannerStep      int     `ini:"startmessage_scanner_step"`
 	StartMessageScannerTolerance int     `ini:"startmessage_scanner_tolerance"`
+	DisableSlowScanRestart       bool    `ini:"disable_slow_connection_detection"`
 	SpeedMeasurementLines        int     `ini:"speed_measurement_lines"`
 	SlowConnectionThreshold      float64 `ini:"slow_connection_threshold"`
 	NzbCompletionCheckInterval   int     `ini:"nzb_completion_check_interval"`

@@ -75,7 +75,12 @@ func nzbdirectsearch(engine SearchEngine, name string) error {
 		conf.Directsearch.StartMessageScannerTolerance = 30
 	}
 	if conf.Directsearch.SpeedMeasurementLines <= 0 {
-		conf.Directsearch.SpeedMeasurementLines = 200
+		// set SpeedMeasurementLines based on Step, but limit it to a minimum of 1000 and a maximum of 5000
+		conf.Directsearch.SpeedMeasurementLines = min(1000, max(5000, conf.Directsearch.Step/5))
+		// if SpeedMeasurementLines exceeds half of Step, disable slow scan restart
+		if conf.Directsearch.SpeedMeasurementLines > conf.Directsearch.Step/2 {
+			conf.Directsearch.DisableSlowScanRestart = true
+		}
 	}
 	if conf.Directsearch.SlowConnectionThreshold <= 0 {
 		conf.Directsearch.SlowConnectionThreshold = 0.5
@@ -128,6 +133,7 @@ func nzbdirectsearch(engine SearchEngine, name string) error {
 		StartMessageDateTolerance:  time.Duration(conf.Directsearch.StartMessageScannerTolerance) * time.Minute,
 		MaxBackwardScanTime:        backwardHours,
 		MaxForwardScanTime:         forwardHours,
+		DisableSlowScanRestart:     conf.Directsearch.DisableSlowScanRestart,
 		SpeedMeasurementLines:      uint(conf.Directsearch.SpeedMeasurementLines),
 		SlowConnectionThreshold:    conf.Directsearch.SlowConnectionThreshold,
 		NzbCompletionCheckInterval: time.Duration(conf.Directsearch.NzbCompletionCheckInterval) * time.Millisecond,
@@ -220,11 +226,6 @@ func searchInGroup(group string) ([]*nzbparser.Nzb, error) {
 	Log.Info("Scanning messages")
 	startTime := time.Now()
 	nzbFiles, err := scanForHeader(startMessage)
-	if err != nil {
-		stopPeakRateMeasurement()
-		return nil, fmt.Errorf("failed to scan messages: %v", err)
-	}
-
 	// stop peak rate measurement and display rates
 	stopPeakRateMeasurement()
 	// calculate duration
@@ -261,6 +262,9 @@ func searchInGroup(group string) ([]*nzbparser.Nzb, error) {
 	Log.Info("Average rate: %s messages/s / %.2f Mbit/s", formattedAverageMessagesPerSecond, averageMbitPerSecond)
 	Log.Info("Peak rate:    %s messages/s / %.2f Mbit/s", formatedPeakMessagesPerSecond, peakMbitPerSecond)
 	fmt.Println()
+	if err != nil {
+		return nil, fmt.Errorf("failed to scan messages: %v", err)
+	}
 
 	return nzbFiles, nil
 }
