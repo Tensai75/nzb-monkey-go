@@ -9,12 +9,12 @@ import (
 )
 
 type General struct {
-	Target            string   `ini:"target"`
-	Targets           []string `ini:"-"`
-	Categorize        string   `ini:"categorize"`
-	Success_wait_time int      `ini:"success_wait_time"`
-	Error_wait_time   int      `ini:"error_wait_time"`
-	Debug             bool     `ini:"debug"`
+	Target          string   `ini:"target"`
+	Targets         []string `ini:"-"`
+	Categorize      string   `ini:"categorize"`
+	SuccessWaitTime int      `ini:"success_wait_time"`
+	ErrorWaitTime   int      `ini:"error_wait_time"`
+	Debug           bool     `ini:"debug"`
 }
 
 type Execute struct {
@@ -172,6 +172,7 @@ func loadConfig() {
 		},
 	}
 
+	// load the configuration file
 	iniOption := ini.LoadOptions{
 		IgnoreInlineComment: true,
 	}
@@ -181,10 +182,32 @@ func loadConfig() {
 		exit(1)
 	}
 
+	// parse the configuration file into the conf struct
 	err = cfg.MapTo(&conf)
 	if err != nil {
 		Log.Error("Unable to parse configuration file: %s", err.Error())
 		exit(1)
+	}
+
+	// check if Success_wait_time and Error_wait_time are set in the configuration file
+	generalSection := cfg.Section("GENERAL")
+	if generalSection.HasKey("success_wait_time") {
+		conf.General.SuccessWaitTime, err = generalSection.Key("success_wait_time").Int()
+		if err != nil {
+			Log.Warn("Invalid value for success_wait_time in configuration file: %s", generalSection.Key("success_wait_time").Value())
+			conf.General.SuccessWaitTime = 3
+		}
+	} else {
+		conf.General.SuccessWaitTime = 3
+	}
+	if generalSection.HasKey("error_wait_time") {
+		conf.General.ErrorWaitTime, err = generalSection.Key("error_wait_time").Int()
+		if err != nil {
+			Log.Warn("Invalid value for error_wait_time in configuration file: %s", generalSection.Key("error_wait_time").Value())
+			conf.General.ErrorWaitTime = 10
+		}
+	} else {
+		conf.General.ErrorWaitTime = 10
 	}
 
 	// load categories

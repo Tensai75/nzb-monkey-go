@@ -33,7 +33,7 @@ func TestMigrateConfigFileCopiesLegacyFile(t *testing.T) {
 
 func TestMigrateConfigFilePreservesLegacyFileWhenCopyFails(t *testing.T) {
 	if oldPath := os.Getenv("NZB_MONKEY_TEST_MIGRATION_OLD_PATH"); oldPath != "" {
-		conf.General.Error_wait_time = -1
+		conf.General.ErrorWaitTime = 0
 		migrateConfigFile(oldPath, filepath.Join(filepath.Dir(oldPath), "not-a-directory", "new-config.txt"))
 		return
 	}

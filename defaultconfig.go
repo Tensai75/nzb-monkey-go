@@ -14,10 +14,12 @@ target = "EXECUTE"
 # If set to "auto" the program will automatically choose a category based on the defined rules in section CATEGORIZER.
 # If set to "off", the program will not categorize NZBs.
 categorize = "off"
-# Seconds to wait befor ending/closing the window after success
+# Seconds to wait before ending/closing the window after success (default = 3)
+# A zero value will end/close the window immediately. A negative value will keep the window open and ask to press enter to end the program.
 success_wait_time = 3
-# Seconds to wait befor ending/closing the window after an error
-error_wait_time = 10
+# Seconds to wait before ending/closing the window after an error (default = 10)
+# A zero value will end/close the window immediately. A negative value will keep the window open and ask to press enter to end the program.
+error_wait_time = -1
 # Write debug log (macOS: ~/Library/Logs/nzb-monkey-go.log, Linux: /tmp/nzb-monkey-go.log, Windows: same directory as nzb-monkey-go)
 # CAUTION: If debug logging is enabled, the log file contains all NZBLNK information, including passwords where specified, as well as the URLs accessed.
 # These URLs may contain sensitive information such as usernames, passwords and/or API keys.

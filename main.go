@@ -253,29 +253,30 @@ func processFoundNzb(nzb *Result) {
 // cmd window will stay open for the configured time if the program was startet outside a cmd window
 func exit(exitCode int) {
 
-	if conf.General.Success_wait_time == 0 {
-		conf.General.Success_wait_time = 3
-	}
-	if conf.General.Error_wait_time == 0 {
-		conf.General.Error_wait_time = 10
-	}
-	wait_time := int(math.Abs(float64(conf.General.Success_wait_time)))
+	waitTime := conf.General.SuccessWaitTime
 	if exitCode > 0 {
-		wait_time = int(math.Abs(float64(conf.General.Error_wait_time)))
+		waitTime = conf.General.ErrorWaitTime
 	}
 
 	logClose() // clean up
 
-	// pause before ending the program
-	fmt.Println()
-	for i := wait_time; i >= 0; i-- {
-		fmt.Print("\033[G\033[K") // move the cursor left and clear the line
-		fmt.Printf("   Ending program in %d seconds %s", i, strings.Repeat(".", wait_time-i))
-		if i > 0 {
-			time.Sleep(1 * time.Second)
+	if waitTime < 0 {
+		// wait indefinitely until the user presses enter
+		fmt.Println()
+		fmt.Print("   Press enter to exit...")
+		fmt.Scanln()
+	} else if waitTime > 0 {
+		// pause before ending the program
+		fmt.Println()
+		for i := waitTime; i >= 0; i-- {
+			fmt.Print("\033[G\033[K") // move the cursor left and clear the line
+			fmt.Printf("   Ending program in %d seconds %s", i, strings.Repeat(".", waitTime-i))
+			if i > 0 {
+				time.Sleep(1 * time.Second)
+			}
 		}
+		fmt.Println()
 	}
-	fmt.Println()
 	fmt.Println()
 	os.Exit(exitCode)
 }
