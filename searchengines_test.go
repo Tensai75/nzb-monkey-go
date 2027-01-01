@@ -25,7 +25,8 @@ func TestCheckRetention(t *testing.T) {
 			conf.Indexer.UseDate = test.useDate
 			conf.Indexer.DateRange = 7
 			args.Time = time.Now().AddDate(0, 0, -test.age)
-			err := (SearchEngine{maxRetention: test.maxRetention}).checkRetention()
+			engine := SearchEngine{maxRetention: test.maxRetention}
+			err := engine.checkRetention()
 			if (err != nil) != test.wantError {
 				t.Errorf("checkRetention() error = %v, wantError %v", err, test.wantError)
 			}

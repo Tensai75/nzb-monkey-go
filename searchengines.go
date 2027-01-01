@@ -28,10 +28,12 @@ type SearchEngine struct {
 	regexString     string // Regular expression string for extracting search results
 	groupNoId       int    // Group number for the ID in the regex match
 	groupNoSubject  int    // Group number for the subject in the regex match
+	groupNoPoster   int    // Group number for the poster in the regex match
 	groupNoDate     int    // Group number for the date in the regex match
 	jsonPathResults string // JSON path to the search results array in the API response
 	jsonPathId      string // JSON path to the ID field in the search result
 	jsonPathSubject string // JSON path to the subject field in the search result
+	jsonPathPoster  string // JSON path to the poster field in the search result
 	jsonPathDate    string // JSON path to the date field in the search result
 	dateFormat      string // Date format used by the search engine
 	search          func(engine SearchEngine, name string) error
@@ -44,9 +46,10 @@ type RegexPattern struct {
 }
 
 type searchCandidate struct {
-	id      string
+	id      []string
 	date    time.Time
 	subject string
+	poster  string
 }
 
 // search engines map
@@ -67,6 +70,7 @@ var searchEngines = SearchEngines{
 		jsonPathId:      "id",
 		jsonPathSubject: "name",
 		jsonPathDate:    "posted",
+		jsonPathPoster:  "poster",
 		dateFormat:      "unix timestamp",
 		search:          jsonSearch,
 	},
@@ -79,10 +83,11 @@ var searchEngines = SearchEngines{
 			return fmt.Sprintf("&from=%s&to=%s", date.AddDate(0, 0, -max(0, conf.Indexer.DateRange)).Format("2006-01-02"), date.AddDate(0, 0, max(1, conf.Indexer.DateRange)).Format("2006-01-02"))
 		},
 		downloadURL:    "https://nzbking.com/nzb:%s/",
-		regexString:    `<div class='search-subject'>\s*?(.*?)\s*?<br>[\s\S]*?<a href="\/nzb:(.+?)\/"[\s\S]*?<div class='search-age'>\s*?(\d+)`,
+		regexString:    `<div class='search-subject'>\s*?(.*?)\s*?<br>[\s\S]*?<a href="\/nzb:(.+?)\/"[\s\S]*?\/poster\/([^"]+)[\s\S]*?<div class='search-age'>\s*?(\d+)`,
 		groupNoId:      2,
 		groupNoSubject: 1,
-		groupNoDate:    3,
+		groupNoPoster:  3,
+		groupNoDate:    4,
 		dateFormat:     "relativeDay",
 		search:         nzbkingSearch,
 		stringRegx: []RegexPattern{
@@ -101,10 +106,11 @@ var searchEngines = SearchEngines{
 		searchURL:      "https://binsearch.info/search?q=%s",
 		maxRetention:   400,
 		downloadURL:    "https://binsearch.info/nzb?%s=on",
-		regexString:    `href="\/details\/([^"]+)">([^<]*)<[\s\S]*?>(\d+ (?:hours?|days?))`,
+		regexString:    `href="\/details\/([^"]+)">([^<]*)<[\s\S]*?\/search\?poster=([^"]+)[\s\S]*?>(\d+ (?:hours?|days?))`,
 		groupNoId:      1,
 		groupNoSubject: 2,
-		groupNoDate:    3,
+		groupNoPoster:  3,
+		groupNoDate:    4,
 		dateFormat:     "relativeDayHour",
 		search:         htmlSearch,
 	},
@@ -131,6 +137,14 @@ var searchEngines = SearchEngines{
 	},
 }
 
+func htmlSearch(engine SearchEngine, name string) error {
+	return engine.htmlSearch(name)
+}
+
+func jsonSearch(engine SearchEngine, name string) error {
+	return engine.jsonSearch(name)
+}
+
 func (s *SearchEngine) cleanSearchString(searchString string) string {
 	result := searchString
 	for _, regexPattern := range s.stringRegx {
@@ -143,7 +157,7 @@ func (s *SearchEngine) cleanSearchString(searchString string) string {
 	return result
 }
 
-func (s SearchEngine) getSearchURL(searchString string) string {
+func (s *SearchEngine) getSearchURL(searchString string) string {
 	result := fmt.Sprintf(s.searchURL, url.QueryEscape(searchString))
 	if conf.Indexer.UseDate && !args.Time.IsZero() && s.dateQuery != nil {
 		result += s.dateQuery(args.Time)
@@ -151,7 +165,7 @@ func (s SearchEngine) getSearchURL(searchString string) string {
 	return result
 }
 
-func (s SearchEngine) checkRetention() error {
+func (s *SearchEngine) checkRetention() error {
 	if conf.Indexer.UseDate && s.maxRetention > 0 && !args.Time.IsZero() && args.Time.Before(time.Now().AddDate(0, 0, -s.maxRetention)) {
 		return fmt.Errorf("search date is beyond the maximum retention period")
 	}
@@ -159,50 +173,44 @@ func (s SearchEngine) checkRetention() error {
 }
 
 // default search function for html response
-func htmlSearch(engine SearchEngine, name string) error {
+func (s *SearchEngine) htmlSearch(name string) error {
 	var err error
 	var body string
-	if err = engine.checkRetention(); err != nil {
+	if err = s.checkRetention(); err != nil {
 		return err
 	}
-	searchString := engine.cleanSearchString(args.Header)
-	body, _, err = loadURL(engine.getSearchURL(searchString))
+	searchString := s.cleanSearchString(args.Header)
+	body, _, err = loadURL(s.getSearchURL(searchString))
 	if err != nil {
 		return fmt.Errorf("error calling search URL: %s", err.Error())
 	}
-	candidates, err := engine.htmlSearchCandidates(body)
+	candidates, err := s.htmlSearchCandidates(body)
 	if err != nil {
 		return err
 	}
-	selected, err := selectSearchCandidate(candidates, inputReader, os.Stdout)
-	if err != nil || selected < 0 {
+	candidates = filterCandidates(candidates)
+	selectedCandidate, err := selectSearchCandidate(candidates, inputReader, os.Stdout)
+	if err != nil || selectedCandidate.id == nil {
 		return err
 	}
-	body, _, err = loadURL(fmt.Sprintf(engine.downloadURL, candidates[selected].id))
+	nzb, err := s.loadNZB(selectedCandidate)
 	if err != nil {
-		return fmt.Errorf("error calling download URL: %s", err.Error())
-	}
-	nzb, err := nzbparser.ParseString(body)
-	if err != nil {
-		return fmt.Errorf("error parsing NZB file: %s", err.Error())
-	}
-	if nzb.Files.Len() == 0 {
-		return fmt.Errorf("the returned NZB file is empty")
+		return err
 	}
 	processResult(nzb, name)
 	return nil
 }
 
 // default search function for json response
-func jsonSearch(engine SearchEngine, name string) error {
+func (s *SearchEngine) jsonSearch(name string) error {
 	var err error
 	var body string
 	var result interface{}
-	if err = engine.checkRetention(); err != nil {
+	if err = s.checkRetention(); err != nil {
 		return err
 	}
-	searchString := engine.cleanSearchString(args.Header)
-	body, _, err = loadURL(engine.getSearchURL(searchString))
+	searchString := s.cleanSearchString(args.Header)
+	body, _, err = loadURL(s.getSearchURL(searchString))
 	if err != nil {
 		return fmt.Errorf("error calling search URL: %s", err.Error())
 	}
@@ -212,51 +220,48 @@ func jsonSearch(engine SearchEngine, name string) error {
 		Log.Debug("Response body: %s", body)
 		return fmt.Errorf("not a valid JSON response")
 	}
-	candidates := engine.jsonSearchCandidates(result)
-	selected, err := selectSearchCandidate(candidates, inputReader, os.Stdout)
-	if err != nil || selected < 0 {
+	candidates := s.jsonSearchCandidates(result)
+	candidates = filterCandidates(candidates)
+	selectedCandidate, err := selectSearchCandidate(candidates, inputReader, os.Stdout)
+	if err != nil || selectedCandidate.id == nil {
 		return err
 	}
-	body, _, err = loadURL(fmt.Sprintf(engine.downloadURL, candidates[selected].id))
+	nzb, err := s.loadNZB(selectedCandidate)
 	if err != nil {
-		return fmt.Errorf("error calling download URL: %s", err.Error())
-	}
-	nzb, err := nzbparser.ParseString(body)
-	if err != nil {
-		return fmt.Errorf("error parsing NZB file: %s", err.Error())
-	}
-	if nzb.Files.Len() == 0 {
-		return fmt.Errorf("the returned NZB file is empty")
+		return err
 	}
 	processResult(nzb, name)
 	return nil
 }
 
-func (engine SearchEngine) htmlSearchCandidates(body string) ([]searchCandidate, error) {
-	expression, err := regexp.Compile(engine.regexString)
+func (s *SearchEngine) htmlSearchCandidates(body string) ([]searchCandidate, error) {
+	expression, err := regexp.Compile(s.regexString)
 	if err != nil {
 		return nil, fmt.Errorf("error compiling regex: %w", err)
 	}
-	if engine.groupNoId < 0 || engine.groupNoId > expression.NumSubexp() || engine.groupNoSubject < 0 || engine.groupNoSubject > expression.NumSubexp() || engine.groupNoDate < 0 || engine.groupNoDate > expression.NumSubexp() {
+	if s.groupNoId < 0 || s.groupNoId > expression.NumSubexp() || s.groupNoSubject < 0 || s.groupNoSubject > expression.NumSubexp() || s.groupNoDate < 0 || s.groupNoDate > expression.NumSubexp() {
 		return nil, fmt.Errorf("invalid regex group number")
 	}
-	if engine.groupNoSubject > 0 || engine.groupNoDate > 0 {
+	if s.groupNoSubject > 0 || s.groupNoDate > 0 {
 		var candidates []searchCandidate
 		now := time.Now()
 		for _, match := range expression.FindAllStringSubmatch(body, -1) {
-			candidate := searchCandidate{id: stdhtml.UnescapeString(match[engine.groupNoId])}
-			if candidate.id == "" {
+			candidate := searchCandidate{id: []string{stdhtml.UnescapeString(match[s.groupNoId])}}
+			if len(candidate.id) == 0 || candidate.id[0] == "" {
 				continue
 			}
-			if engine.groupNoSubject > 0 {
-				candidate.subject = strings.TrimSpace(stdhtml.UnescapeString(match[engine.groupNoSubject]))
+			if s.groupNoSubject > 0 {
+				candidate.subject = strings.TrimSpace(stdhtml.UnescapeString(match[s.groupNoSubject]))
 			}
 			if candidate.subject == "" {
-				candidate.subject = candidate.id
+				candidate.subject = candidate.id[0]
 			}
-			if engine.groupNoDate > 0 {
-				value := strings.TrimSpace(stdhtml.UnescapeString(match[engine.groupNoDate]))
-				switch engine.dateFormat {
+			if s.groupNoPoster > 0 {
+				candidate.poster = strings.TrimSpace(stdhtml.UnescapeString(match[s.groupNoPoster]))
+			}
+			if s.groupNoDate > 0 {
+				value := strings.TrimSpace(stdhtml.UnescapeString(match[s.groupNoDate]))
+				switch s.dateFormat {
 				case "relativeDay":
 					if days, err := strconv.Atoi(value); err == nil && days >= 0 {
 						candidate.date = now.AddDate(0, 0, -days)
@@ -288,7 +293,7 @@ func (engine SearchEngine) htmlSearchCandidates(body string) ([]searchCandidate,
 						candidate.date = date
 					}
 				default:
-					if date, err := time.Parse(engine.dateFormat, value); err == nil {
+					if date, err := time.Parse(s.dateFormat, value); err == nil {
 						candidate.date = date
 					}
 				}
@@ -331,8 +336,8 @@ func (engine SearchEngine) htmlSearchCandidates(body string) ([]searchCandidate,
 			if token.Data == "a" {
 				match := expression.FindStringSubmatch(token.String())
 				if match != nil {
-					candidate = &searchCandidate{id: match[engine.groupNoId]}
-					if subjectDepth > 0 {
+					candidate = &searchCandidate{id: []string{match[s.groupNoId]}}
+					if s.groupNoSubject > 0 && subjectDepth > 0 {
 						candidate.subject = strings.Join(strings.Fields(resultSubject.String()), " ")
 					}
 					subject.Reset()
@@ -359,7 +364,7 @@ func (engine SearchEngine) htmlSearchCandidates(body string) ([]searchCandidate,
 					candidate.subject = strings.TrimSpace(subject.String())
 				}
 				if candidate.subject == "" {
-					candidate.subject = candidate.id
+					candidate.subject = candidate.id[0]
 				}
 				candidates = append(candidates, *candidate)
 				candidate = nil
@@ -368,7 +373,7 @@ func (engine SearchEngine) htmlSearchCandidates(body string) ([]searchCandidate,
 	}
 }
 
-func (engine SearchEngine) jsonSearchCandidates(result any) []searchCandidate {
+func (s *SearchEngine) jsonSearchCandidates(result any) []searchCandidate {
 	var candidates []searchCandidate
 	fieldValue := func(node any, path string) any {
 		if path == "" {
@@ -400,7 +405,7 @@ func (engine SearchEngine) jsonSearchCandidates(result any) []searchCandidate {
 				return
 			}
 			var id string
-			switch value := fieldValue(node, engine.jsonPathId).(type) {
+			switch value := fieldValue(node, s.jsonPathId).(type) {
 			case string:
 				id = value
 			case float64:
@@ -409,12 +414,13 @@ func (engine SearchEngine) jsonSearchCandidates(result any) []searchCandidate {
 			if id == "" {
 				return
 			}
-			subject, _ := fieldValue(node, engine.jsonPathSubject).(string)
+			subject, _ := fieldValue(node, s.jsonPathSubject).(string)
 			if subject == "" {
 				subject = id
 			}
+			poster, _ := fieldValue(node, s.jsonPathPoster).(string)
 			var date time.Time
-			switch value := fieldValue(node, engine.jsonPathDate).(type) {
+			switch value := fieldValue(node, s.jsonPathDate).(type) {
 			case float64:
 				date = time.Unix(int64(value), 0)
 			case string:
@@ -424,7 +430,7 @@ func (engine SearchEngine) jsonSearchCandidates(result any) []searchCandidate {
 					date = parsed
 				}
 			}
-			candidates = append(candidates, searchCandidate{id: id, subject: subject, date: date})
+			candidates = append(candidates, searchCandidate{id: []string{id}, subject: subject, poster: poster, date: date})
 			return
 		}
 		switch value := node.(type) {
@@ -438,21 +444,109 @@ func (engine SearchEngine) jsonSearchCandidates(result any) []searchCandidate {
 			}
 		}
 	}
-	if engine.jsonPathResults != "" {
-		visit(result, strings.Split(engine.jsonPathResults, "."))
+	if s.jsonPathResults != "" {
+		visit(result, strings.Split(s.jsonPathResults, "."))
 	}
 	return candidates
 }
 
-func selectSearchCandidate(candidates []searchCandidate, readInput func() string, output io.Writer) (int, error) {
+func (engine *SearchEngine) loadNZB(candidate searchCandidate) (*nzbparser.Nzb, error) {
+	// Validate that the candidate has at least one ID associated with it
+	if len(candidate.id) == 0 {
+		return nil, fmt.Errorf("no result IDs found")
+	}
+
+	// Load the NZB files for each ID associated with the candidate
+	bodies := make([]string, 0, len(candidate.id))
+	for _, id := range candidate.id {
+		body, _, err := loadURL(fmt.Sprintf(engine.downloadURL, id))
+		if err != nil {
+			return nil, fmt.Errorf("error calling download URL: %s", err.Error())
+		}
+		bodies = append(bodies, body)
+	}
+
+	// Parse each NZB body into an NZB structure
+	nzbs := make([]*nzbparser.Nzb, 0, len(bodies))
+	for _, body := range bodies {
+		nzb, err := nzbparser.ParseString(body)
+		if err != nil {
+			return nil, fmt.Errorf("error parsing NZB file: %s", err.Error())
+		}
+		if nzb.Files.Len() == 0 {
+			return nil, fmt.Errorf("the returned NZB file is empty")
+		}
+		nzbs = append(nzbs, nzb)
+	}
+
+	// If there is only one NZB, return it directly without merging
+	if len(nzbs) == 1 {
+		return nzbs[0], nil
+	}
+
+	// Merge all parsed NZB structures into a single NZB
+	mergedNzb := &nzbparser.Nzb{
+		Comment: nzbs[0].Comment,
+		Meta:    make(map[string]string),
+	}
+	for _, nzb := range nzbs {
+		mergedNzb.Files = append(mergedNzb.Files, nzb.Files...)
+		for key, value := range nzb.Meta {
+			if _, exists := mergedNzb.Meta[key]; !exists {
+				mergedNzb.Meta[key] = value
+			}
+		}
+	}
+	nzbparser.MakeUnique(mergedNzb)
+	nzbparser.ScanNzbFile(mergedNzb)
+
+	// Return the merged NZB structure
+	return mergedNzb, nil
+}
+
+func filterCandidates(candidates []searchCandidate) []searchCandidate {
+	filteredCandidates := make([]searchCandidate, 0, len(candidates))
+	filtered := false
+
+	// Combine results from the same poster if enabled
+	if conf.Indexer.MergeSamePosterResults {
+		filtered = true
+		posterIndexes := make(map[string]int, len(candidates))
+		for _, candidate := range candidates {
+			if candidate.poster == "" {
+				filteredCandidates = append(filteredCandidates, candidate)
+				continue
+			}
+			if index, exists := posterIndexes[candidate.poster]; exists {
+				filteredCandidates[index].id = append(filteredCandidates[index].id, candidate.id...)
+				filteredCandidates[index].subject = candidate.subject
+				filteredCandidates[index].date = candidate.date
+				filteredCandidates[index].poster = candidate.poster
+				continue
+			}
+			posterIndexes[candidate.poster] = len(filteredCandidates)
+			filteredCandidates = append(filteredCandidates, candidate)
+		}
+	}
+
+	// further filtering can be added here if needed
+
+	// If no filtering was applied, return the original candidates
+	if !filtered {
+		return candidates
+	}
+	return filteredCandidates
+}
+
+func selectSearchCandidate(candidates []searchCandidate, readInput func() string, output io.Writer) (searchCandidate, error) {
 	if len(candidates) == 0 {
-		return -1, fmt.Errorf("no results found")
+		return searchCandidate{}, fmt.Errorf("no results found")
 	}
 	if len(candidates) > 10 {
 		candidates = candidates[:10]
 	}
 	if !conf.Indexer.PromptForMultipleResults || len(candidates) == 1 {
-		return 0, nil
+		return candidates[0], nil
 	}
 	fmt.Println()
 	Log.Warn("Multiple search results found")
@@ -469,11 +563,11 @@ func selectSearchCandidate(candidates []searchCandidate, readInput func() string
 		fmt.Fprint(output, yellow("   Select a result number, or X to ignore all: "))
 		choice := readInput()
 		if strings.EqualFold(choice, "x") {
-			return -1, nil
+			return searchCandidate{}, nil
 		}
 		number, err := strconv.Atoi(choice)
 		if err == nil && number > 0 && number <= len(candidates) {
-			return number - 1, nil
+			return candidates[number-1], nil
 		}
 		fmt.Fprintln(output, red("   Invalid selection"))
 	}

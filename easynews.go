@@ -58,11 +58,27 @@ func easynewsSearch(engine SearchEngine, name string) error {
 		return fmt.Errorf("error checking search response: %s", err.Error())
 	}
 	candidates := easynewsCandidates(groups)
+	candidates = filterCandidates(candidates)
 	selected, err := selectSearchCandidate(candidates, inputReader, os.Stdout)
-	if err != nil || selected < 0 {
+	if err != nil || len(selected.id) == 0 {
 		return err
 	}
-	formData, contentType, err := makeDownloadFormData(groups[selected])
+	selectedSetIDs := make(map[string]struct{}, len(selected.id))
+	for _, id := range selected.id {
+		selectedSetIDs[id] = struct{}{}
+	}
+	var selectedGroup []easynewsResult
+	for _, group := range groups {
+		if len(group) > 0 {
+			if _, selected := selectedSetIDs[group[0].SetID]; selected {
+				selectedGroup = append(selectedGroup, group...)
+			}
+		}
+	}
+	if len(selectedGroup) == 0 {
+		return fmt.Errorf("selected Easynews result was not found")
+	}
+	formData, contentType, err := makeDownloadFormData(selectedGroup)
 	if err != nil {
 		return fmt.Errorf("error creating download form data: %s", err.Error())
 	}
@@ -87,9 +103,15 @@ func easynewsCandidates(groups [][]easynewsResult) []searchCandidate {
 	candidates := make([]searchCandidate, len(groups))
 	for index, group := range groups {
 		var subject string
+		var poster string
 		for _, item := range group {
 			if strings.TrimSpace(item.Subject) != "" {
 				subject = item.Subject
+			}
+			if poster == "" && strings.TrimSpace(item.Poster) != "" {
+				poster = strings.TrimSpace(item.Poster)
+			}
+			if subject != "" && poster != "" {
 				break
 			}
 		}
@@ -97,7 +119,7 @@ func easynewsCandidates(groups [][]easynewsResult) []searchCandidate {
 		if err != nil {
 			date = time.Time{}
 		}
-		candidates[index] = searchCandidate{id: group[0].SetID, date: date, subject: subject}
+		candidates[index] = searchCandidate{id: []string{group[0].SetID}, date: date, subject: subject, poster: poster}
 	}
 	return candidates
 }

@@ -84,6 +84,7 @@ type CategorySettings struct {
 type Indexer struct {
 	UseDate                  bool `ini:"use_date"`
 	DateRange                int  `ini:"date_range"`
+	MergeSamePosterResults   bool `ini:"merge_same_poster_results"`
 	PromptForMultipleResults bool `ini:"prompt_for_multiple_results"`
 }
 

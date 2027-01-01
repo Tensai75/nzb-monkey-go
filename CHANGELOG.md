@@ -1,5 +1,11 @@
 ## Change log
 
+#### development
+
+- indexers: new option to merge search results from the same poster
+- general: support zero and negative exit wait times
+- nzbking: fix: strip angle brackets in search strings
+
 ### v0.5.0
 
 - directsearch: switched to nntpFastDirectSearch which significantly improves the performance
